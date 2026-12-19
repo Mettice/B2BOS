@@ -1,0 +1,90 @@
+from datetime import datetime, timezone
+
+from app.db.database import Base
+
+from sqlalchemy import Boolean, ForeignKey
+
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    Text,
+    DateTime,
+    UniqueConstraint
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class ZohoToken(Base):
+    __tablename__ = "zoho_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    access_token: Mapped[str] = mapped_column(Text, nullable=False)
+    refresh_token: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+
+class Email(Base):
+    __tablename__ = "emails"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    account_id = Column(String, nullable=False)
+    message_id = Column(String, nullable=False)
+    folder_id = Column(String, nullable=False)
+    thread_id = Column(String, nullable=True)
+
+    sender = Column(String, nullable=False)
+    subject = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+
+    received_at = Column(DateTime, nullable=True)
+
+    created_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
+    )
+
+    status = Column(
+        String,
+        default="pending",
+        nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "account_id",
+            "message_id",
+            name="unique_account_message"
+        ),
+    )
+
+
+class EmailClassificationRecord(Base):
+    __tablename__ = "email_classifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    email_id = Column(
+        Integer,
+        ForeignKey("emails.id"),
+        nullable=False,
+        unique=True
+    )
+
+    category = Column(String, nullable=False)
+    intent = Column(Text, nullable=False)
+    priority = Column(String, nullable=False)
+    requires_response = Column(Boolean, nullable=False)
+    summary = Column(Text, nullable=False)
+
+    model_used = Column(String, nullable=False)
+
+    classified_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
+    )

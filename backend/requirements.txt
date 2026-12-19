@@ -1,0 +1,11 @@
+
+fastapi
+uvicorn
+sqlalchemy
+pydantic[email]
+python-dotenv
+itsdangerous
+httpx
+cryptography
+beautifulsoup4
+anthropic
