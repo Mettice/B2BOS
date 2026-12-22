@@ -12,5 +12,7 @@ class IncomingEmail(BaseModel):
     recipient: str | None = None
     subject: str
     body: str
+    message_text: str | None = None
+    needs_review: bool = False
 
     received_at: datetime | None = None

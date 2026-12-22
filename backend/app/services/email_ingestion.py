@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
-from app.services.email_parser import clean_email_body, clean_email_header
+from app.services.email_parser import clean_email_body, clean_email_header,parse_email
 
 from app.integrations.zoho.email_service import (
     fetch_email_content,
@@ -80,7 +80,7 @@ async def _save_one(account_id: str, email: dict, summary: dict) -> None:
         message_id=message_id,
         folder_id=folder_id
     )
-
+    parsed = parse_email(body, email.get("subject") or "")
     validated_email = IncomingEmail(
         account_id=account_id,
         message_id=message_id,
@@ -90,6 +90,8 @@ async def _save_one(account_id: str, email: dict, summary: dict) -> None:
         recipient=clean_email_header(email.get("toAddress")),
         subject=email.get("subject") or "",
         body=clean_email_body(body),
+        message_text=parsed.text,
+        needs_review=parsed.needs_review,
         received_at=received_at
     )
 

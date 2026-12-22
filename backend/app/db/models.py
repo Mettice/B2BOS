@@ -43,6 +43,8 @@ class Email(Base):
     recipient = Column(String, nullable=True)
     subject = Column(String, nullable=False)
     body = Column(Text, nullable=False)
+    message_text = Column(Text, nullable=True)
+    needs_review = Column(Boolean, default=False, nullable=True)
 
     received_at = Column(DateTime, nullable=True)
 

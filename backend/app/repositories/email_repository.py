@@ -42,6 +42,8 @@ def save_email(email: IncomingEmail) -> bool:
             recipient=email.recipient,
             subject=email.subject,
             body=email.body,
+            message_text=email.message_text,
+            needs_review=email.needs_review,
             received_at=email.received_at
         )
 
