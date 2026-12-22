@@ -24,7 +24,8 @@ async def fetch_emails(account_id: str, limit: int = 1, start: int = 1):
     params = {
         "limit": limit,
         "start": start,
-        "includeto": "true"
+        "includeto": "true",
+        "includesent": "true"
     }
 
     async with httpx.AsyncClient(timeout=30) as client:
