@@ -8,7 +8,8 @@ async def main():
 
     result = await ingest_emails(
         account_id=account_id,
-        limit=5
+        limit=20,
+        batch_size=10
     )
 
     print("Email ingestion completed")

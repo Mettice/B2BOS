@@ -1,10 +1,15 @@
+import logging
+
 import httpx
 from fastapi import HTTPException
 from app.core.config import settings
 from app.integrations.zoho.token_manager import get_valid_access_token
 
 
-async def fetch_emails(account_id: str, limit: int = 1):
+logger = logging.getLogger(__name__)
+
+
+async def fetch_emails(account_id: str, limit: int = 1, start: int = 1):
     access_token = await get_valid_access_token(account_id)
 
     url = (
@@ -18,7 +23,7 @@ async def fetch_emails(account_id: str, limit: int = 1):
 
     params = {
         "limit": limit,
-        "start": 1,
+        "start": start,
         "includeto": "true"
     }
 
@@ -30,8 +35,10 @@ async def fetch_emails(account_id: str, limit: int = 1):
         )
 
     if response.status_code != 200:
-        print("Status code:", response.status_code)
-        print("Zoho response:", response.text)
+        logger.error(
+            "Zoho email list failed with status %s",
+            response.status_code
+        )
         raise HTTPException(
             status_code=502,
             detail="Failed to retrieve Zoho emails"
@@ -119,3 +126,45 @@ async def fetch_email_thread(
         )
 
     return response.json().get("data", [])
+
+async def fetch_paginated_emails(
+    account_id: str,
+    batch_size: int = 50,
+    max_emails: int = 200
+):
+    if batch_size <= 0 or max_emails <= 0:
+        raise ValueError("Limits must be positive")
+
+    start = 1
+    all_emails = []
+    seen_ids = set()
+
+    while len(all_emails) < max_emails:
+
+        limit = min(
+            batch_size,
+            max_emails - len(all_emails)
+        )
+
+        emails = await fetch_emails(
+            account_id,
+            limit=limit,
+            start=start
+        )
+
+        if not emails:
+            break
+
+        for email in emails:
+            message_id = email["messageId"]
+
+            if message_id not in seen_ids:
+                seen_ids.add(message_id)
+                all_emails.append(email)
+
+        if len(emails) < limit:
+            break
+
+        start += limit
+
+    return all_emails
