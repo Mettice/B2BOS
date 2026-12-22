@@ -2,7 +2,7 @@ from datetime import datetime
 from pydantic import BaseModel, EmailStr
 
 
-class WivaEmail(BaseModel):
+class IncomingEmail(BaseModel):
     account_id: str
     message_id: str
     folder_id: str
