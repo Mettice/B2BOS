@@ -64,7 +64,7 @@ async def ingest_emails(
 async def _save_one(account_id: str, email: dict, summary: dict) -> None:
     message_id = str(email["messageId"])
     folder_id = str(email["folderId"])
-    thread_id = email.get("threadId")
+    thread_id = email.get("threadId") or message_id
     received_time = email.get("receivedTime")
 
     received_at = (
