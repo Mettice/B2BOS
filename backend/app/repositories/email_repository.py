@@ -39,6 +39,7 @@ def save_email(email: IncomingEmail) -> bool:
             folder_id=email.folder_id,
             thread_id=email.thread_id,
             sender=email.sender,
+            recipient=email.recipient,
             subject=email.subject,
             body=email.body,
             received_at=email.received_at

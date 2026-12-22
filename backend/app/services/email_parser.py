@@ -343,5 +343,13 @@ def extract_latest_message(html_content: str, subject: str = "") -> str:
     return parse_email(html_content, subject).text
 
 
-def clean_email_header(value: str) -> str:
+def clean_email_header(value) -> str:
+    if isinstance(value, list):
+        value = ", ".join(
+            item.get("address", str(item)) if isinstance(item, dict) else str(item)
+            for item in value
+        )
+    elif value is not None and not isinstance(value, str):
+        value = str(value)
+
     return unescape(value or "").strip()

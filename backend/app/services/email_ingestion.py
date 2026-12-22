@@ -1,12 +1,12 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
+from app.services.email_parser import clean_email_body, clean_email_header
 
 from app.integrations.zoho.email_service import (
     fetch_email_content,
     fetch_new_emails
 )
-from app.services.email_parser import clean_email_body
 from app.repositories.email_repository import (
     get_known_message_ids,
     save_email
@@ -52,10 +52,10 @@ async def ingest_emails(
             except Exception as exc:
                 summary["failed"] += 1
 
-                logger.error(
+                logger.exception(
                     "Email ingestion failed for message %s: %s",
                     email.get("messageId"),
-                    type(exc).__name__
+                    exc
                 )
 
         return summary
@@ -87,6 +87,7 @@ async def _save_one(account_id: str, email: dict, summary: dict) -> None:
         folder_id=folder_id,
         thread_id=str(thread_id) if thread_id is not None else None,
         sender=email["fromAddress"],
+        recipient=clean_email_header(email.get("toAddress")),
         subject=email.get("subject") or "",
         body=clean_email_body(body),
         received_at=received_at

@@ -40,6 +40,7 @@ class Email(Base):
     thread_id = Column(String, nullable=True)
 
     sender = Column(String, nullable=False)
+    recipient = Column(String, nullable=True)
     subject = Column(String, nullable=False)
     body = Column(Text, nullable=False)
 

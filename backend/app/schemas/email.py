@@ -9,6 +9,7 @@ class IncomingEmail(BaseModel):
     thread_id: str | None = None
 
     sender: EmailStr
+    recipient: str | None = None
     subject: str
     body: str
 
