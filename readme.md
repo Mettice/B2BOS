@@ -30,21 +30,26 @@ Each email gets a category (quotation request, price negotiation, complaint and 
 | Zoho OAuth with encrypted tokens and automatic refresh | Working |
 | Email ingestion with duplicate protection | Working |
 | Email classification with Claude, validated by Pydantic | Working |
-| Removing quoted history from replies | Prototype, not in the pipeline yet |
+| Removing quoted history from replies | Built and tested, not in the pipeline yet |
 | Thread and date tracking | Next |
 | Deal record: product, quantity, price, terms, source email | Planned |
 | Deal checks: changed bank details, mismatched domains, missing terms | Planned |
 | Draft replies with human approval | Planned |
 | Document search for product specs and certificates | Planned |
 
+### What the parser handles
+
+On one real six-email thread, the first version cut the text from 24,244 to 5,563 characters (77%). That is a single thread, not a benchmark.
+
+The first version also deleted answers typed inside quoted text, dropped forwarded requests and glued table columns together. Those cases are now fixed and covered by tests, using invented data.
+
+When the parser is unsure, it keeps the text. A longer prompt costs a little; a deleted price costs a deal.
+
 ### Known limits
 
-The quoted-history prototype cut one real five-email thread from 18,118 to 5,034 characters (72%). That is a single thread, not a benchmark, and it still has gaps:
-
-- It deletes answers typed inside the quoted text.
-- It drops forwarded messages.
-- It misses French and German Outlook reply headers.
-- Table cells run together. This also affects the cleaning step used in ingestion.
+- Reply headers are recognised in English, French and German only.
+- An Outlook forward looks the same as a reply, so it is recognised by its subject (FW, TR, WG).
+- Answers typed inside an Outlook quote are only caught if the sender mentions them, as in "see my answers below".
 
 ## Design decisions
 
@@ -65,7 +70,7 @@ backend/
     repositories/        saving and reading records
     integrations/zoho/   OAuth URL, token refresh, mail API
     services/            parsing, ingestion, classification
-  tests/                 manual check scripts
+  tests/                 parser tests and manual check scripts
 ```
 
 ## Run it locally
@@ -129,6 +134,14 @@ python -m tests.test_classification_pipeline
 The first command imports your 5 latest emails. The second sends up to 5 unclassified ones to Claude, which uses API credits.
 
 `ZOHO_TEST_THREAD_ID` is only needed for `python -m tests.test_email_thread`. You can find thread IDs in the output of `python -m tests.test_email_service`.
+
+**5. Run the parser tests**
+
+```bash
+python -m pytest tests/test_email_parser.py
+```
+
+These need no mailbox or API key. The other files in `tests/` are scripts that use your live accounts.
 
 ## Built with
 

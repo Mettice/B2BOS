@@ -26,7 +26,6 @@ dist/
 build/
 
 # Local databases and SQLite sidecar files (contain tokens and emails)
-wivamail.db*
 *.db
 *.db-journal
 *.db-wal

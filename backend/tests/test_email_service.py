@@ -4,7 +4,7 @@ import os
 from app.integrations.zoho.email_service import fetch_emails, fetch_email_content
 from app.services.email_parser import clean_email_body
 from app.repositories.email_repository import save_email
-from app.schemas.email import WivaEmail
+from app.schemas.email import IncomingEmail
 
 
 async def main():
@@ -33,7 +33,7 @@ async def main():
 
         clean_body = clean_email_body(body)
 
-        validated_email = WivaEmail(
+        validated_email = IncomingEmail(
             account_id=account_id,
             message_id=message_id,
             folder_id=folder_id,

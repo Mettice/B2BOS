@@ -9,7 +9,7 @@ client = AsyncAnthropic(
 )
 
 SYSTEM_PROMPT = """
-You are an email classification assistant for WivaTrade,
+You are an email classification assistant for
 an international FMCG trading company.
 
 Analyze the email and identify its category, intent,

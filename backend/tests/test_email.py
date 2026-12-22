@@ -1,7 +1,7 @@
-from app.schemas.email import WivaEmail
+from app.schemas.email import IncomingEmail
 from datetime import datetime
 
-email= WivaEmail(
+email= IncomingEmail(
     account_id="1",
     message_id="123",
     folder_id="1",

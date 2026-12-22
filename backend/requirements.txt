@@ -9,3 +9,4 @@ httpx
 cryptography
 beautifulsoup4
 anthropic
+pytest
