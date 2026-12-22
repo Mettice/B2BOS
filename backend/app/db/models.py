@@ -2,7 +2,10 @@ from datetime import datetime, timezone
 
 from app.db.database import Base
 
-from sqlalchemy import Boolean, ForeignKey
+from sqlalchemy import Boolean, ForeignKey, JSON
+
+
+
 
 from sqlalchemy import (
     Column,
@@ -87,4 +90,42 @@ class EmailClassificationRecord(Base):
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         nullable=False
+    )
+
+
+class ConversationStateRecord(Base):
+    __tablename__ = "conversation_states"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    account_id = Column(String, nullable=False)
+    thread_id = Column(String, nullable=False)
+
+    last_message_id = Column(String, nullable=False)
+
+    state = Column(JSON, nullable=False)
+
+    model_used = Column(String, nullable=False)
+
+    version = Column(Integer, default=1, nullable=False)
+
+    created_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
+    )
+
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "account_id",
+            "thread_id",
+            name="unique_account_conversation"
+        ),
     )

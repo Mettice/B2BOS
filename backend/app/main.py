@@ -11,15 +11,29 @@ from app.core.security import encrypt_token
 from app.db.database import SessionLocal
 from datetime import datetime, timedelta, timezone
 from app.db.models import EmailClassificationRecord
+import asyncio
+from contextlib import asynccontextmanager
+from app.services.sync_scheduler import (
+    run_email_sync_forever,
+    sync_all_accounts
+)
 
 
 
 
 
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    sync_task = asyncio.create_task(run_email_sync_forever())
+    yield
+    sync_task.cancel()
 
 
 app = FastAPI(
-    title= "Wiva Trade Ai",
+    lifespan=lifespan,
+    title= "B2BOS",
     description="AI POWERED BUSINESS EMAIL ASSISTANT WITH HUMAN IN THE LOOP",
     version="0.1.0"
     )
@@ -37,9 +51,36 @@ app.add_middleware(
 def health_check():
     return {
         "status": "running",
-        "Application": "WivaMail Ai",
-        "Message": "Welcome to WivaTrade",
+        "Application": "B2BOS",
+        "Message": "Welcome to B2BOS",
     }
+
+@app.get("/sync/settings")
+def get_sync_settings():
+    return {
+        "interval_minutes": settings.EMAIL_SYNC_INTERVAL_MINUTES
+    }
+
+
+@app.put("/sync/settings")
+def update_sync_settings(interval_minutes: float):
+    # Changes the interval until the app restarts.
+    # Set EMAIL_SYNC_INTERVAL_MINUTES in .env to keep it.
+    if interval_minutes < 0 or interval_minutes > 24 * 60:
+        raise HTTPException(
+            status_code=400,
+            detail="Interval must be between 0 and 1440 minutes"
+        )
+
+    settings.EMAIL_SYNC_INTERVAL_MINUTES = interval_minutes
+
+    return {"interval_minutes": interval_minutes}
+
+
+@app.post("/sync/run")
+async def run_sync_now():
+    return await sync_all_accounts()
+
 
 @app.get("/auth/zoho")
 def authorize_zoho(request:Request):

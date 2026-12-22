@@ -127,6 +127,59 @@ async def fetch_email_thread(
 
     return response.json().get("data", [])
 
+async def fetch_new_emails(
+    account_id: str,
+    is_known,
+    batch_size: int = 50,
+    max_emails: int = 500
+) -> list:
+    """Fetch emails from newest to oldest until a whole page is already known.
+
+    is_known receives a list of message IDs and returns the ones already
+    saved. Stopping at a fully known page, not at the first known email,
+    means an email that failed to save last time is picked up again.
+    max_emails caps the first sync of a large mailbox.
+    """
+    if batch_size <= 0 or max_emails <= 0:
+        raise ValueError("Limits must be positive")
+
+    start = 1
+    new_emails = []
+    seen_ids = set()
+
+    while len(new_emails) < max_emails:
+
+        page = await fetch_emails(
+            account_id,
+            limit=batch_size,
+            start=start
+        )
+
+        if not page:
+            break
+
+        page_ids = [str(email["messageId"]) for email in page]
+        known_ids = is_known(page_ids)
+
+        unknown = [
+            email for email in page
+            if str(email["messageId"]) not in known_ids
+            and str(email["messageId"]) not in seen_ids
+        ]
+
+        for email in unknown:
+            seen_ids.add(str(email["messageId"]))
+
+        new_emails.extend(unknown[:max_emails - len(new_emails)])
+
+        if not unknown or len(page) < batch_size:
+            break
+
+        start += batch_size
+
+    return new_emails
+
+
 async def fetch_paginated_emails(
     account_id: str,
     batch_size: int = 50,

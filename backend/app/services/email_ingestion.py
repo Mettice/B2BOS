@@ -1,85 +1,98 @@
+import asyncio
 import logging
+from datetime import datetime, timezone
 
 from app.integrations.zoho.email_service import (
     fetch_email_content,
-    fetch_paginated_emails
+    fetch_new_emails
 )
 from app.services.email_parser import clean_email_body
-from app.repositories.email_repository import save_email
+from app.repositories.email_repository import (
+    get_known_message_ids,
+    save_email
+)
 from app.schemas.email import IncomingEmail
-from datetime import datetime, timezone
 
 
 logger = logging.getLogger(__name__)
 
+# Stops two syncs from running at the same time.
+_sync_lock = asyncio.Lock()
+
 
 async def ingest_emails(
     account_id: str,
-    limit: int = 50,
+    limit: int = 500,
     batch_size: int = 50
 ) -> dict:
+    """Save emails that arrived since the last sync.
 
-    emails = await fetch_paginated_emails(
-        account_id=account_id,
-        batch_size=batch_size,
-        max_emails=limit
+    Only new emails are fetched in full, so a sync with nothing new costs
+    one page of the email list.
+    """
+    async with _sync_lock:
+        emails = await fetch_new_emails(
+            account_id=account_id,
+            is_known=lambda ids: get_known_message_ids(account_id, ids),
+            batch_size=batch_size,
+            max_emails=limit
+        )
+
+        summary = {
+            "retrieved": len(emails),
+            "saved": 0,
+            "skipped": 0,
+            "failed": 0
+        }
+
+        for email in emails:
+            try:
+                await _save_one(account_id, email, summary)
+
+            except Exception as exc:
+                summary["failed"] += 1
+
+                logger.error(
+                    "Email ingestion failed for message %s: %s",
+                    email.get("messageId"),
+                    type(exc).__name__
+                )
+
+        return summary
+
+
+async def _save_one(account_id: str, email: dict, summary: dict) -> None:
+    message_id = str(email["messageId"])
+    folder_id = str(email["folderId"])
+    thread_id = email.get("threadId")
+    received_time = email.get("receivedTime")
+
+    received_at = (
+        datetime.fromtimestamp(
+            int(received_time) / 1000,
+            tz=timezone.utc
+        ).replace(tzinfo=None)
+        if received_time is not None else None
     )
 
-    summary = {
-        "retrieved": len(emails),
-        "saved": 0,
-        "skipped": 0,
-        "failed": 0
-    }
+    body = await fetch_email_content(
+        account_id=account_id,
+        message_id=message_id,
+        folder_id=folder_id
+    )
 
-    for email in emails:
-        try:
-            message_id = str(email["messageId"])
-            folder_id = str(email["folderId"])
-            thread_id = email.get("threadId")
-            received_time = email.get("receivedTime")
+    validated_email = IncomingEmail(
+        account_id=account_id,
+        message_id=message_id,
+        folder_id=folder_id,
+        thread_id=str(thread_id) if thread_id is not None else None,
+        sender=email["fromAddress"],
+        subject=email.get("subject") or "",
+        body=clean_email_body(body),
+        received_at=received_at
+    )
 
-            received_at = (
-                datetime.fromtimestamp(
-                    int(received_time) / 1000,
-                    tz=timezone.utc
-                ).replace(tzinfo=None)
-                if received_time is not None else None
-            )
-
-            body = await fetch_email_content(
-                account_id=account_id,
-                message_id=message_id,
-                folder_id=folder_id
-            )
-
-            clean_body = clean_email_body(body)
-
-            validated_email = IncomingEmail(
-                account_id=account_id,
-                message_id=message_id,
-                folder_id=folder_id,
-                thread_id=str(thread_id) if thread_id is not None else None,
-                sender=email["fromAddress"],
-                subject=email.get("subject") or "",
-                body=clean_body,
-                received_at=received_at
-            )
-
-            saved = save_email(validated_email)
-
-            if saved:
-                summary["saved"] += 1
-            else:
-                summary["skipped"] += 1
-
-        except Exception as exc:
-            summary["failed"] += 1
-
-            logger.error(
-                "Email ingestion failed for message %s: %s",
-                email.get("messageId"),
-                type(exc).__name__
-            )
-
-    return summary
+    if save_email(validated_email):
+        summary["saved"] += 1
+    else:
+        summary["skipped"] += 1

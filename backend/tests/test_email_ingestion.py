@@ -8,7 +8,6 @@ async def main():
 
     result = await ingest_emails(
         account_id=account_id,
-        limit=20,
         batch_size=10
     )
 

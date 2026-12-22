@@ -1,10 +1,27 @@
 from sqlalchemy.exc import IntegrityError
 from app.db.database import SessionLocal
 from app.db.models import Email
-from app.schemas.email import WivaEmail
+from app.schemas.email import IncomingEmail
 
 
-def save_email(email: WivaEmail) -> bool:
+def get_known_message_ids(
+    account_id: str,
+    message_ids: list[str]
+) -> set[str]:
+    """Return which of these message IDs are already saved."""
+    if not message_ids:
+        return set()
+
+    with SessionLocal() as db:
+        rows = db.query(Email.message_id).filter(
+            Email.account_id == account_id,
+            Email.message_id.in_(message_ids)
+        ).all()
+
+    return {row.message_id for row in rows}
+
+
+def save_email(email: IncomingEmail) -> bool:
 
     with SessionLocal() as db:
 

@@ -14,7 +14,13 @@ class Settings:
     SESSION_SECRET=os.getenv("SESSION_SECRET")
     TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY")
     ANTHROPIC_API_KEY=os.getenv("ANTHROPIC_API_KEY")
-    ANTHROPIC_MODEL=os.getenv("ANTHROPIC_MODEL")     
+    ANTHROPIC_MODEL=os.getenv("ANTHROPIC_MODEL")
+
+    # How often new emails are fetched in the background, in minutes.
+    # Set to 0 to turn the automatic sync off.
+    EMAIL_SYNC_INTERVAL_MINUTES = float(
+        os.getenv("EMAIL_SYNC_INTERVAL_MINUTES", "15")
+    )
 
 
 settings = Settings()
