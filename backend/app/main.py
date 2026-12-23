@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from app.db.models import EmailClassificationRecord
 import asyncio
 from contextlib import asynccontextmanager
+from app.api.inbox import router as inbox_router
 from app.services.sync_scheduler import (
     run_email_sync_forever,
     sync_all_accounts
@@ -46,6 +47,9 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=settings.SESSION_SECRET
 )
+
+app.include_router(inbox_router)
+
 
 @app.get('/')
 def health_check():

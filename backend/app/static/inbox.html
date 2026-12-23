@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
+<title>Replies to approve</title>
+<style>
+  :root { --ink:#17242b; --soft:#566770; --line:#d3dce0; --bg:#eef2f3; --card:#fff; --action:#0b5c74;
+          --alert:#9c2f1f; --alert-bg:#fbeae6; --blank:#fff3c4; --blank-line:#c79a1a; --ok:#1d6b45; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:16px/1.5 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:12px 20px; background:var(--ink); color:#fff; }
+  header h1 { font-size:17px; margin:0 auto 0 0; }
+  button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.main { background:var(--action); border-color:var(--action); color:#fff; }
+  :focus-visible { outline:3px solid #4fa3bd; outline-offset:1px; }
+  .layout { display:grid; grid-template-columns:320px minmax(0,1fr); min-height:calc(100vh - 62px); }
+  nav { border-right:1px solid var(--line); background:var(--card); }
+  nav h2 { font-size:14px; color:var(--soft); margin:0; padding:16px 18px 6px; }
+  nav button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 18px; }
+  nav button[aria-current=true] { background:#e0edf1; box-shadow:inset 4px 0 var(--action); }
+  nav b, nav span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .soft { color:var(--soft); font-size:14px; }
+  .urgent { color:var(--alert); font-size:14px; font-weight:600; white-space:normal !important; }
+  main { padding:24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:24px; align-items:start; }
+  main > .full { grid-column:1/-1; }
+  h2.title { font-size:22px; line-height:1.3; margin:0; overflow-wrap:anywhere; } h3 { font-size:16px; margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; }
+  .card + .card { margin-top:16px; }
+  .check { background:var(--alert-bg); border-color:#ecc4bb; }
+  ul { margin:0; padding-left:20px; } li + li { margin-top:6px; }
+  details { border-top:1px solid var(--line); padding:10px 0; } details:first-of-type { border-top:0; }
+  summary { cursor:pointer; } .body { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px; }
+  #reply { overflow-wrap:anywhere; }
+  .line { min-height:1.5em; white-space:pre-wrap; display:flex; gap:8px; align-items:start; padding:1px 0; }
+  .line > div { flex:1; min-width:0; }
+  .line .remove { padding:1px 8px; font-size:13px; color:var(--soft); }
+  .blank { font:inherit; color:inherit; background:var(--blank); border:0; border-bottom:2px solid var(--blank-line); border-radius:4px 4px 0 0;
+           padding:2px 6px; max-width:100%; resize:none; overflow:hidden; vertical-align:top; }
+  .blank.filled { background:#e3f1e9; border-color:var(--ok); }
+  .blank::placeholder { color:#6d5615; opacity:1; }
+  #raw { width:100%; min-height:380px; font:inherit; padding:10px; border:1px solid var(--line); border-radius:6px; }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
+  #message { min-height:1.5em; margin:10px 0 0; }
+  @media (max-width:1050px) { main { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:760px) { .layout { grid-template-columns:minmax(0,1fr); } nav { border-right:0; max-height:42vh; overflow:auto; } main { padding:16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="count">Replies to approve</h1>
+  <span id="sync-status" role="status"></span>
+  <button id="sync">Check for new emails</button>
+</header>
+<div class="layout">
+  <nav id="list" aria-label="Waiting for a reply"></nav>
+  <main id="empty"><p class="full" id="empty-text">Loading…</p></main>
+  <main id="detail" hidden>
+    <div class="full">
+      <h2 class="title" id="subject"></h2>
+      <div class="soft" id="contact"></div>
+      <div class="urgent" id="urgent"></div>
+    </div>
+    <div>
+      <section class="card"><h3>What they want</h3><div id="wants"></div></section>
+      <section class="card check" id="check-card"><h3>Check before you send</h3><ul id="checks"></ul></section>
+      <section class="card" id="missing-card"><h3>Still missing from them</h3><ul id="missing"></ul></section>
+      <section class="card"><h3>Conversation</h3><div id="conversation"></div></section>
+    </div>
+    <section class="card">
+      <h3>Your reply</h3>
+      <div id="reply"></div>
+      <textarea id="raw" aria-label="Edit the reply" hidden></textarea>
+      <div class="actions">
+        <button class="main" id="copy">Copy reply</button>
+        <button id="sent">Mark as sent</button>
+        <button id="edit">Edit text</button>
+        <button id="dismiss">No reply needed</button>
+      </div>
+      <p class="soft" id="message" role="status"></p>
+    </section>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const BLANK = /\[[^\[\]]+\]/g;
+let drafts = [], current = null, text = "", values = {}, editing = false, copied = false;
+
+function el(tag, content, cls) { const n = document.createElement(tag); if (content != null) n.textContent = content; if (cls) n.className = cls; return n; }
+function when(value) { const d = new Date(value.replace(" ", "T") + "Z"); return isNaN(d) ? "" : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+async function call(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Try again.");
+  return data;
+}
+const post = (url, body) => call(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/* Work in progress is kept in this browser, so a reload loses nothing. */
+const key = () => "draft:" + current.id;
+function remember() { try { localStorage.setItem(key(), JSON.stringify({ text, values })); } catch {} }
+function recall() { try { return JSON.parse(localStorage.getItem(key())); } catch { return null; } }
+function forget() { try { localStorage.removeItem(key()); } catch {} }
+
+/* Blanks are numbered in the order they appear in the text. */
+function finalText() { let n = 0; return text.replace(BLANK, blank => { const v = (values[n++] || "").trim(); return v || blank; }); }
+function blanksLeft() { let n = 0, left = 0; for (const _ of text.matchAll(BLANK)) if (!(values[n++] || "").trim()) left++; return left; }
+
+function fit(box) {
+  const shown = box.value || box.placeholder;
+  box.style.width = shown.length > 34 || box.value.includes("\n") ? "100%" : Math.max(shown.length + 3, 8) + "ch";
+  box.style.height = "auto";
+  const empty = !box.value;
+  if (empty) box.value = box.placeholder;
+  box.style.height = box.scrollHeight + 2 + "px";
+  if (empty) box.value = "";
+}
+
+function drawReply() {
+  let n = 0;
+  const lines = text.split("\n");
+  $("reply").replaceChildren(...lines.map((line, index) => {
+    const row = el("div", null, "line"), content = el("div");
+    let from = 0, has = false;
+    for (const match of line.matchAll(BLANK)) {
+      const at = n++, box = el("textarea", null, "blank");
+      has = true;
+      content.append(line.slice(from, match.index));
+      from = match.index + match[0].length;
+      box.rows = 1;
+      box.placeholder = match[0].slice(1, -1);
+      box.setAttribute("aria-label", box.placeholder);
+      box.value = values[at] || "";
+      box.classList.toggle("filled", !!box.value.trim());
+      box.oninput = () => { values[at] = box.value; box.classList.toggle("filled", !!box.value.trim()); fit(box); copied = false; remember(); drawActions(); };
+      content.append(box);
+    }
+    content.append(line.slice(from));
+    row.append(content);
+    if (has) {
+      const remove = el("button", "Remove line", "remove");
+      remove.onclick = () => removeLine(index);
+      row.append(remove);
+    }
+    return row;
+  }));
+  document.querySelectorAll(".blank").forEach(fit);
+}
+
+function removeLine(index) {
+  const lines = text.split("\n"), count = s => (s.match(BLANK) || []).length;
+  const before = lines.slice(0, index).reduce((sum, l) => sum + count(l), 0), gone = count(lines[index]);
+  const kept = {};
+  for (const [i, v] of Object.entries(values)) { if (i < before) kept[i] = v; else if (i >= before + gone) kept[i - gone] = v; }
+  lines.splice(index, 1);
+  text = lines.join("\n"); values = kept; copied = false;
+  remember(); drawReply(); drawActions();
+}
+
+function drawActions() {
+  const left = blanksLeft(), locked = left > 0 || editing || !finalText().trim();
+  $("copy").disabled = $("sent").disabled = locked;
+  $("edit").textContent = editing ? "Done editing" : "Edit text";
+  $("message").textContent = editing ? "Finish editing to copy the reply."
+    : left ? `Fill in ${left} blank${left > 1 ? "s" : ""}, or remove the line, to copy the reply.`
+    : copied ? "Copied. Paste it into your mailbox, send it, then mark it as sent." : "";
+}
+
+function open(draft) {
+  current = draft;
+  const saved = recall();
+  text = saved?.text ?? draft.draft; values = saved?.values ?? {}; editing = copied = false;
+  $("empty").hidden = true; $("detail").hidden = false; $("raw").hidden = true; $("reply").hidden = false;
+  $("subject").textContent = draft.subject || "(no subject)";
+  $("contact").textContent = `${draft.contact} · waiting since ${when(draft.waiting_since)}`;
+  $("urgent").textContent = draft.urgency === "high" ? draft.urgency_reason || "Urgent" : "";
+  $("wants").textContent = draft.customer_wants;
+  const checks = [...draft.warnings, ...draft.points_to_check];
+  $("check-card").hidden = !checks.length; $("checks").replaceChildren(...checks.map(c => el("li", c)));
+  $("missing-card").hidden = !draft.missing_information.length; $("missing").replaceChildren(...draft.missing_information.map(m => el("li", m)));
+  $("conversation").replaceChildren(...[...draft.conversation].reverse().map((m, i) => {
+    const box = el("details"); box.open = i === 0;
+    box.append(el("summary", `${m.direction === "outbound" ? "You" : m.sender} · ${when(m.received_at)}`), el("div", m.body, "body"));
+    return box;
+  }));
+  drawList(); drawReply(); drawActions(); scrollTo(0, 0);
+}
+
+function drawList() {
+  $("count").textContent = drafts.length ? `${drafts.length} repl${drafts.length === 1 ? "y" : "ies"} to approve` : "Replies to approve";
+  const groups = [["Buyers", d => d.contact_type === "buyer"], ["Suppliers", d => d.contact_type === "supplier"], ["Other", d => !["buyer", "supplier"].includes(d.contact_type)]];
+  $("list").replaceChildren(...groups.flatMap(([name, test]) => {
+    const items = drafts.filter(test);
+    return items.length ? [el("h2", `${name} (${items.length})`), ...items.map(d => {
+      const b = el("button");
+      b.setAttribute("aria-current", current?.id === d.id);
+      b.append(el("b", d.contact), el("span", d.subject || "(no subject)", "soft"));
+      b.append(d.urgency === "high" ? el("span", d.urgency_reason || "Urgent", "urgent") : el("span", `Since ${when(d.waiting_since)}`, "soft"));
+      b.onclick = () => open(d);
+      return b;
+    })] : [];
+  }));
+}
+
+async function load() {
+  const id = current?.id;
+  drafts = await call("/api/drafts");
+  const same = drafts.find(d => d.id === id);
+  if (same) { current = same; drawList(); return; }
+  if (drafts.length) return open(drafts[0]);
+  current = null; drawList();
+  $("detail").hidden = true; $("empty").hidden = false;
+  $("empty-text").textContent = "Nobody is waiting for a reply.";
+}
+
+async function finish(path, body) {
+  $("copy").disabled = $("sent").disabled = $("dismiss").disabled = true;
+  try { await post(`/api/drafts/${current.id}/${path}`, body); forget(); await load(); }
+  catch (error) { drawActions(); $("message").textContent = error.message; }
+  finally { $("dismiss").disabled = false; }
+}
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(finalText()); copied = true; drawActions(); }
+  catch { $("message").textContent = "Your browser blocked copying. Use Edit text and copy it by hand."; }
+};
+$("sent").onclick = () => finish("sent", { text: finalText() });
+$("dismiss").onclick = () => finish("dismiss", { dismiss: true });
+$("edit").onclick = () => {
+  if (editing) { text = $("raw").value; values = {}; copied = false; remember(); drawReply(); }
+  else { $("raw").value = finalText(); }
+  editing = !editing;
+  $("raw").hidden = !editing; $("reply").hidden = editing;
+  if (!editing) document.querySelectorAll(".blank").forEach(fit);
+  drawActions();
+};
+$("sync").onclick = async () => {
+  $("sync").disabled = true; $("sync-status").textContent = "Checking, this can take a minute…";
+  try {
+    const results = Object.values(await call("/sync/run", { method: "POST" }));
+    const saved = results.reduce((sum, r) => sum + (r.saved || 0), 0);
+    $("sync-status").textContent = results.some(r => r.error) ? "Could not reach the mailbox." : saved ? `${saved} new email${saved > 1 ? "s" : ""}` : "No new emails";
+    await load();
+  } catch (error) { $("sync-status").textContent = error.message; }
+  finally { $("sync").disabled = false; }
+};
+addEventListener("resize", () => document.querySelectorAll(".blank").forEach(fit));
+load().catch(error => { $("empty-text").textContent = error.message; });
+</script>
+</body>
+</html>

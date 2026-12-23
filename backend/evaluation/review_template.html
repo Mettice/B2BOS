@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fact review</title>
+<style>
+  :root { --ink:#1c2321; --soft:#5d6865; --line:#d5dbd8; --bg:#f3f5f4; --card:#fff;
+          --right:#1d6b45; --wrong:#a8322a; --mark:#ffe9a3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--bg); }
+  header { position:sticky; top:0; z-index:1; display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
+           padding:10px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header strong { margin-right:auto; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; padding:20px; max-width:1500px; margin:auto; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; }
+  h1 { font-size:18px; margin:0 0 4px; overflow-wrap:anywhere; } h2 { font-size:16px; margin:0 0 10px; }
+  .soft { color:var(--soft); font-size:14px; }
+  #text { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:14px; }
+  mark { background:var(--mark); }
+  button, select, input { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; color:inherit; }
+  button { cursor:pointer; } button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, .fact:focus-visible { outline:3px solid #6f9bd8; outline-offset:1px; }
+  .main { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .fact { border-top:1px solid var(--line); padding:10px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; }
+  .fact b { overflow-wrap:anywhere; }
+  .choice { display:flex; gap:6px; align-items:start; }
+  .choice .on.r { background:var(--right); color:#fff; } .choice .on.w { background:var(--wrong); color:#fff; }
+  #add { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; } #add input { flex:1 1 180px; }
+  #missing div { display:flex; justify-content:space-between; gap:10px; padding:4px 0; }
+  @media (max-width:850px) { main { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <strong id="progress"></strong>
+  <button id="prev">Previous</button>
+  <button id="next">Next</button>
+  <button id="save">Download results</button>
+</header>
+<main>
+  <section>
+    <h1 id="subject"></h1>
+    <div class="soft" id="who"></div>
+    <div id="text"></div>
+  </section>
+  <section>
+    <div id="before">
+      <h2>Read the email first</h2>
+      <p>Note the products, quantities, prices and terms you see. Then compare them with what Claude found.</p>
+      <button class="main" id="show">I've read it, show the facts</button>
+    </div>
+    <div id="after">
+      <h2 id="count"></h2>
+      <div id="facts"></div>
+      <h2 style="margin-top:22px">Did Claude miss anything?</h2>
+      <form id="add">
+        <select id="field" aria-label="Type of fact"></select>
+        <input id="value" aria-label="Missing fact" placeholder="What is missing, e.g. 5 pallets of soap">
+        <button>Add</button>
+      </form>
+      <div id="missing"></div>
+      <button class="main" id="finish" style="margin-top:16px"></button>
+      <p class="soft" id="hint"></p>
+    </div>
+  </section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const { fields, emails } = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const KEY = "review:" + emails.map(e => e.message_id).join(",");
+let state = emails.map(e => ({ shown: false, done: false, marks: e.facts.map(() => null), missing: [] }));
+let at = 0;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && saved.every((s, i) => s.marks.length === emails[i].facts.length)) state = saved;
+} catch { /* Start fresh when nothing usable is saved. */ }
+
+function remember() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* Download still works. */ } }
+function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
+
+function showText(quote) {
+  const box = $("text"), text = emails[at].text;
+  box.replaceChildren();
+  let found = null;
+  if (quote) {
+    const words = quote.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    found = new RegExp(words.join("\\s+"), "i").exec(text);
+  }
+  if (!found) { box.textContent = text; return; }
+  const m = el("mark", found[0]);
+  box.append(text.slice(0, found.index), m, text.slice(found.index + found[0].length));
+  m.scrollIntoView({ block: "nearest" });
+}
+
+function draw() {
+  const email = emails[at], s = state[at];
+  const ready = s.marks.every(Boolean);
+  $("progress").textContent = `Email ${at + 1} of ${emails.length} · ${state.filter(x => x.done).length} finished`;
+  $("prev").disabled = at === 0;
+  $("next").disabled = at === emails.length - 1;
+  $("subject").textContent = email.subject || "(no subject)";
+  $("who").textContent = email.direction === "outbound" ? "Sent by the company" : "Received from the other side";
+  $("before").hidden = s.shown;
+  $("after").hidden = !s.shown;
+  $("count").textContent = email.facts.length ? `Claude found ${email.facts.length}` : "Claude found nothing";
+  $("facts").replaceChildren(...email.facts.map((fact, i) => {
+    const row = el("div", null, "fact"), info = el("div"), choice = el("div", null, "choice");
+    row.tabIndex = 0;
+    const amount = [fact.amount, fact.amount_max].filter(n => n != null).join(" to ");
+    info.append(
+      el("div", fact.field.replaceAll("_", " "), "soft"),
+      el("b", fact.value),
+      el("div", [fact.product && `Product: ${fact.product}`,
+                 `Saved as: ${[amount || "no number", fact.unit, fact.currency].filter(Boolean).join(" ")}`]
+                .filter(Boolean).join(" · "), "soft"));
+    for (const [name, cls] of [["right", "r"], ["wrong", "w"]]) {
+      const b = el("button", name === "right" ? "Right" : "Wrong", (s.marks[i] === name ? "on " : "") + cls);
+      b.setAttribute("aria-pressed", s.marks[i] === name);
+      b.onclick = event => { event.stopPropagation(); s.marks[i] = name; remember(); draw(); showText(fact.quote); };
+      choice.append(b);
+    }
+    row.onclick = row.onfocus = () => showText(fact.quote);
+    row.append(info, choice);
+    return row;
+  }));
+  $("missing").replaceChildren(...s.missing.map((fact, i) => {
+    const row = el("div"), b = el("button", "Remove");
+    b.onclick = () => { s.missing.splice(i, 1); remember(); draw(); };
+    row.append(el("span", `${fact.field.replaceAll("_", " ")}: ${fact.value}`), b);
+    return row;
+  }));
+  $("finish").disabled = !ready;
+  $("finish").textContent = at === emails.length - 1 ? "Finish this email" : "Finish and go to the next email";
+  $("hint").textContent = ready ? (s.done ? "This email is finished." : "") : "Mark every fact right or wrong to finish.";
+}
+
+function go(to) { at = to; draw(); showText(); scrollTo(0, 0); }
+
+$("field").append(...fields.map(f => { const o = el("option", f.replaceAll("_", " ")); o.value = f; return o; }));
+$("prev").onclick = () => go(at - 1);
+$("next").onclick = () => go(at + 1);
+$("show").onclick = () => { state[at].shown = true; remember(); draw(); };
+$("add").onsubmit = event => {
+  event.preventDefault();
+  const value = $("value").value.trim();
+  if (!value) return;
+  state[at].missing.push({ field: $("field").value, value });
+  $("value").value = "";
+  remember(); draw();
+};
+$("finish").onclick = () => { state[at].done = true; remember(); at < emails.length - 1 ? go(at + 1) : draw(); };
+$("save").onclick = () => {
+  const result = { emails: emails.map((e, i) => ({
+    message_id: e.message_id, done: state[i].done, missing: state[i].missing,
+    facts: e.facts.map((f, j) => ({ ...f, mark: state[i].marks[j] }))
+  })) };
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
+  link.download = "review_results.json";
+  link.click();
+};
+go(0);
+</script>
+</body>
+</html>

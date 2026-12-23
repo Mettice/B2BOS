@@ -7,6 +7,8 @@ class FactField(str, Enum):
     PRODUCT = "product"
     QUANTITY = "quantity"
     PRICE = "price"
+    UNITS_PER_CASE = "units_per_case"
+    CASES_PER_PALLET = "cases_per_pallet"
     BUDGET = "budget"
     MINIMUM_ORDER = "minimum_order"
     INCOTERM = "incoterm"
@@ -15,18 +17,14 @@ class FactField(str, Enum):
     DELIVERY_DATE = "delivery_date"
 
 
-class FactStatus(str, Enum):
-    PROPOSED = "proposed"
-    AGREED = "agreed"
-    REPLACED = "replaced"
 
 
 class ExtractedFact(BaseModel):
     field: FactField
-    status: FactStatus
+    
 
     product: str | None = Field(
-        description="Product this is about, or null for the whole deal"
+        description="The one product this is about, or null for the whole deal"
     )
     value: str = Field(
         description="The value as written in the email"
@@ -44,11 +42,9 @@ class ExtractedFact(BaseModel):
         description="Three-letter code such as EUR"
     )
 
-    message_id: str = Field(
-        description="ID of the email that states this"
-    )
+   
     quote: str = Field(
-        description="Exact words copied from that email"
+        description="Exact words copied from the current message"
     )
 
 

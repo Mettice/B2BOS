@@ -16,6 +16,11 @@ class Settings:
     ANTHROPIC_API_KEY=os.getenv("ANTHROPIC_API_KEY")
     ANTHROPIC_MODEL=os.getenv("ANTHROPIC_MODEL")
 
+    # Model that writes the replies. Uses ANTHROPIC_MODEL when not set.
+    ANTHROPIC_DRAFT_MODEL = (
+        os.getenv("ANTHROPIC_DRAFT_MODEL") or ANTHROPIC_MODEL
+    )
+
     # How often new emails are fetched in the background, in minutes.
     # Set to 0 to turn the automatic sync off.
     EMAIL_SYNC_INTERVAL_MINUTES = float(

@@ -1,47 +1,51 @@
+from datetime import datetime, timezone
+
 from app.db.database import SessionLocal
-from app.db.models import DealFactRecord
+from app.db.models import DealFactRecord, Email
 from app.schemas.llm_extraction import ExtractedFact
 
 
-def replace_facts(
+def save_facts(
     account_id: str,
     thread_id: str,
+    email_id: int,
+    stated_by: str,
     facts: list[ExtractedFact],
-    sources: dict[str, dict],
     model_used: str
-) -> int:
-    """Save the facts of a thread in place of the previous ones.
+) -> None:
+    """Save the facts of one email and mark the email as done.
 
-    sources maps a message ID to its email_id and stated_by.
-    The delete and the inserts are one transaction, so an error
-    halfway through leaves the old facts untouched.
+    Both happen in one transaction, so an email is never marked as done
+    without its facts. An email with no facts is marked too, otherwise
+    it would be sent to Claude again on every sync.
     """
     with SessionLocal() as db:
-        db.query(DealFactRecord).filter_by(
-            account_id=account_id,
-            thread_id=thread_id
-        ).delete()
+        db.query(DealFactRecord).filter_by(email_id=email_id).delete()
 
         for fact in facts:
-            source = sources[fact.message_id]
-
             db.add(DealFactRecord(
                 account_id=account_id,
                 thread_id=thread_id,
-                email_id=source["email_id"],
-                stated_by=source["stated_by"],
+                email_id=email_id,
+                stated_by=stated_by,
                 model_used=model_used,
-                **fact.model_dump(mode="json", exclude={"message_id"})
+                **fact.model_dump(mode="json")
             ))
+
+        db.query(Email).filter_by(id=email_id).update({
+            "facts_extracted_at":
+                datetime.now(timezone.utc).replace(tzinfo=None)
+        })
 
         db.commit()
 
-    return len(facts)
-
 
 def get_facts(account_id: str, thread_id: str) -> list[DealFactRecord]:
+    """Return the facts of a thread, oldest email first."""
     with SessionLocal() as db:
-        return db.query(DealFactRecord).filter_by(
-            account_id=account_id,
-            thread_id=thread_id
-        ).order_by(DealFactRecord.id).all()
+        return db.query(DealFactRecord).join(
+            Email, Email.id == DealFactRecord.email_id
+        ).filter(
+            DealFactRecord.account_id == account_id,
+            DealFactRecord.thread_id == thread_id
+        ).order_by(Email.received_at, DealFactRecord.id).all()

@@ -1,65 +1,75 @@
+from datetime import datetime
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.models import Base
+from app.db.models import Base, Email
 from app.repositories import deal_fact_repository as repository
 from app.schemas.llm_extraction import ExtractedFact
 
 
-SOURCES = {"m1": {"email_id": 1, "stated_by": "customer"}}
-
-
-def make_fact(value, amount, message_id="m1"):
+def make_fact(amount):
     return ExtractedFact(
-        field="quantity", status="proposed", product=None,
-        value=value, amount=amount, amount_max=None,
-        unit="pallets", currency=None,
-        message_id=message_id, quote=value
+        field="quantity", product=None, value=f"{amount} pallets",
+        amount=amount, amount_max=None, unit="pallets", currency=None,
+        quote=f"{amount} pallets"
+    )
+
+
+def save(email_id, amounts):
+    repository.save_facts(
+        account_id="a", thread_id="t", email_id=email_id,
+        stated_by="customer", facts=[make_fact(n) for n in amounts],
+        model_used="m"
     )
 
 
 @pytest.fixture(autouse=True)
-def temporary_database(monkeypatch):
-    """Use an empty database in memory, never the real one."""
+def session(monkeypatch):
+    """Use a database in memory with two emails, never the real one."""
     engine = create_engine("sqlite://", poolclass=StaticPool)
     Base.metadata.create_all(engine)
-    monkeypatch.setattr(repository, "SessionLocal", sessionmaker(bind=engine))
+    factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(repository, "SessionLocal", factory)
+
+    with factory() as db:
+        for number in (1, 2):
+            db.add(Email(
+                id=number, account_id="a", message_id=str(number),
+                folder_id="1", thread_id="t", sender="b@example.com",
+                subject="s", body="b", received_at=datetime(2026, 1, number)
+            ))
+        db.commit()
+
+    return factory
 
 
-def test_a_fact_keeps_its_source():
-    repository.replace_facts("a", "t", [make_fact("4 pallets", 4)], SOURCES, "m")
+def test_facts_come_back_with_the_oldest_email_first():
+    save(2, [5])
+    save(1, [4])
 
-    fact = repository.get_facts("a", "t")[0]
-
-    assert (fact.amount, fact.email_id, fact.stated_by) == (4, 1, "customer")
+    assert [f.amount for f in repository.get_facts("a", "t")] == [4, 5]
 
 
-def test_saving_again_does_not_duplicate():
-    for _ in range(2):
-        repository.replace_facts(
-            "a", "t", [make_fact("4 pallets", 4)], SOURCES, "m"
-        )
+def test_saving_an_email_twice_does_not_duplicate():
+    save(1, [4])
+    save(1, [4])
 
     assert len(repository.get_facts("a", "t")) == 1
 
 
-def test_other_threads_are_not_touched():
-    repository.replace_facts("a", "t1", [make_fact("4 pallets", 4)], SOURCES, "m")
-    repository.replace_facts("a", "t2", [], SOURCES, "m")
+def test_a_new_email_does_not_touch_older_facts():
+    save(1, [4])
+    save(2, [])
 
-    assert len(repository.get_facts("a", "t1")) == 1
+    assert len(repository.get_facts("a", "t")) == 1
 
 
-def test_an_error_keeps_the_old_facts():
-    repository.replace_facts("a", "t", [make_fact("4 pallets", 4)], SOURCES, "m")
+def test_an_email_without_facts_is_marked_as_done(session):
+    save(1, [])
 
-    with pytest.raises(KeyError):
-        repository.replace_facts(
-            "a", "t",
-            [make_fact("5 pallets", 5), make_fact("6 pallets", 6, "unknown")],
-            SOURCES, "m"
-        )
-
-    assert [f.amount for f in repository.get_facts("a", "t")] == [4]
+    with session() as db:
+        assert db.get(Email, 1).facts_extracted_at is not None
+        assert db.get(Email, 2).facts_extracted_at is None

@@ -17,6 +17,8 @@ from app.schemas.classification import EmailCategory
 from app.services.email_classifier import classify_email
 from app.services.email_extractor import extract_email_requirements
 from app.services.message_direction import identify_message_direction
+from app.repositories.deal_fact_repository import save_facts
+from app.services.fact_extractor import extract_facts
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +46,8 @@ def load_conversation(account_id: str, thread_id: str) -> list[dict]:
             "body": email.message_text,
             "received_at": str(email.received_at),
             "needs_review": bool(email.needs_review),
-            **identify_message_direction(email.sender, email.recipient)
+            **identify_message_direction(email.sender, email.recipient),
+            "facts_extracted": email.facts_extracted_at is not None
         }
         for email in emails
     ]
@@ -67,6 +70,39 @@ async def is_business(conversation: list[dict]) -> bool:
 
     return result.category not in NOT_BUSINESS
 
+async def save_new_facts(
+    account_id: str,
+    thread_id: str,
+    conversation: list[dict]
+) -> None:
+    """Extract the facts of each email once, the first time it is seen."""
+    for index, message in enumerate(conversation):
+        if message["facts_extracted"]:
+            continue
+
+        accepted, rejected = await extract_facts(
+            message, conversation[:index]
+        )
+
+        if rejected:
+            logger.warning(
+                "%s facts rejected for message %s: quote not in the email",
+                len(rejected),
+                message["message_id"]
+            )
+
+        save_facts(
+            account_id=account_id,
+            thread_id=thread_id,
+            email_id=message["email_id"],
+            stated_by=(
+                "company" if message["direction"] == "outbound"
+                else "customer"
+            ),
+            facts=accepted,
+            model_used=settings.ANTHROPIC_MODEL
+        )
+
 async def understand_thread(account_id: str, thread_id: str) -> str:
     """Update the saved understanding of a thread if it has new messages."""
     conversation = load_conversation(account_id, thread_id)
@@ -75,15 +111,17 @@ async def understand_thread(account_id: str, thread_id: str) -> str:
     if not any(m["direction"] == "inbound" for m in conversation):
         return "no_customer_message"
 
+    if not await is_business(conversation):
+        return "not_business"
+
+    await save_new_facts(account_id, thread_id, conversation)
+
     latest = conversation[-1]
     record = get_conversation_state(account_id, thread_id)
 
     # Checked before calling Claude, so an unchanged thread costs nothing.
     if record and record.last_message_id == latest["message_id"]:
-        return "unchanged"    
-                 
-    if not await is_business(conversation):   
-        return "not_business"
+        return "unchanged"
 
     state = await extract_email_requirements(
         current_message=latest,

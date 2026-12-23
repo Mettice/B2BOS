@@ -36,3 +36,6 @@ __pycache__/
 logs/
 tmp/
 *.tmp
+
+# Real customer emails used for the accuracy check
+evaluation/data/

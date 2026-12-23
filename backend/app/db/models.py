@@ -45,6 +45,7 @@ class Email(Base):
     body = Column(Text, nullable=False)
     message_text = Column(Text, nullable=True)
     needs_review = Column(Boolean, default=False, nullable=True)
+    facts_extracted_at = Column(DateTime, nullable=True)
 
     received_at = Column(DateTime, nullable=True)
 
@@ -148,7 +149,7 @@ class DealFactRecord(Base):
     stated_by = Column(String, nullable=False)
 
     field = Column(String, nullable=False)
-    status = Column(String, nullable=False)
+    
     product = Column(String, nullable=True)
 
     value = Column(Text, nullable=False)
@@ -160,6 +161,43 @@ class DealFactRecord(Base):
     model_used = Column(String, nullable=False)
 
     extracted_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
+    )
+
+
+class ReplyDraftRecord(Base):
+    __tablename__ = "reply_drafts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(String, nullable=False, index=True)
+    thread_id = Column(String, nullable=False, index=True)
+
+    # The customer message this draft answers.
+    answers_message_id = Column(String, nullable=False)
+
+    contact_type = Column(String, nullable=False)
+    urgency = Column(String, nullable=False)
+    urgency_reason = Column(Text, nullable=False)
+    customer_wants = Column(Text, nullable=False)
+    missing_information = Column(JSON, nullable=False)
+    points_to_check = Column(JSON, nullable=False)
+    draft = Column(Text, nullable=False)
+
+    # Problems found by code, such as a number that is in no email.
+    warnings = Column(JSON, nullable=False)
+
+    # waiting, sent or dismissed
+    status = Column(String, default="waiting", nullable=False)
+
+    # What the person really sent, to compare with the draft later.
+    final_reply = Column(Text, nullable=True)
+    handled_at = Column(DateTime, nullable=True)
+
+    model_used = Column(String, nullable=False)
+
+    created_at = Column(
         DateTime,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         nullable=False
