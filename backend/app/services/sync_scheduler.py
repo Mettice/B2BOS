@@ -1,6 +1,7 @@
 """Runs the email sync in the background while the app is up."""
 import asyncio
 import logging
+from app.services.conversation_service import understand_all_threads
 
 from app.core.config import settings
 from app.db.database import SessionLocal
@@ -22,6 +23,9 @@ async def sync_all_accounts() -> dict:
     for account_id in connected_accounts():
         try:
             results[account_id] = await ingest_emails(account_id)
+            results[account_id]["threads"] = await understand_all_threads(
+                account_id
+            )
             logger.info("Email sync for %s: %s", account_id, results[account_id])
 
         except Exception as exc:

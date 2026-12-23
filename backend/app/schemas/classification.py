@@ -13,6 +13,7 @@ class EmailCategory(str, Enum):
     PAYMENT_INQUIRY = "payment_inquiry"
     LOGISTICS_INQUIRY = "logistics_inquiry"
     FOLLOW_UP = "follow_up"
+    NEWSLETTER = "newsletter"
     SPAM = "spam"
     OTHER = "other"
 
