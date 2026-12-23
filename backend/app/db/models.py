@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from app.db.database import Base
 
-from sqlalchemy import Boolean, ForeignKey, JSON
+from sqlalchemy import Boolean, ForeignKey, JSON, Float
 
 
 
@@ -131,4 +131,36 @@ class ConversationStateRecord(Base):
             "thread_id",
             name="unique_account_conversation"
         ),
+    )
+
+class DealFactRecord(Base):
+    __tablename__ = "deal_facts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(String, nullable=False, index=True)
+    thread_id = Column(String, nullable=False, index=True)
+
+    # The email this fact comes from.
+    email_id = Column(Integer, ForeignKey("emails.id"), nullable=False)
+    quote = Column(Text, nullable=False)
+
+    # "customer" or "company", taken from the email, not from Claude.
+    stated_by = Column(String, nullable=False)
+
+    field = Column(String, nullable=False)
+    status = Column(String, nullable=False)
+    product = Column(String, nullable=True)
+
+    value = Column(Text, nullable=False)
+    amount = Column(Float, nullable=True)
+    amount_max = Column(Float, nullable=True)
+    unit = Column(String, nullable=True)
+    currency = Column(String, nullable=True)
+
+    model_used = Column(String, nullable=False)
+
+    extracted_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
     )
