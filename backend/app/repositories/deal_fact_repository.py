@@ -49,3 +49,27 @@ def get_facts(account_id: str, thread_id: str) -> list[DealFactRecord]:
             DealFactRecord.account_id == account_id,
             DealFactRecord.thread_id == thread_id
         ).order_by(Email.received_at, DealFactRecord.id).all()
+
+
+def get_facts_with_dates(account_id: str, thread_id: str) -> list[dict]:
+    """Facts for the page, oldest email first, with the date of the email."""
+    with SessionLocal() as db:
+        rows = db.query(DealFactRecord, Email.received_at).join(
+            Email, Email.id == DealFactRecord.email_id
+        ).filter(
+            DealFactRecord.account_id == account_id,
+            DealFactRecord.thread_id == thread_id
+        ).order_by(Email.received_at, DealFactRecord.id).all()
+
+    return [
+        {
+            "email_id": fact.email_id,
+            "field": fact.field,
+            "product": fact.product,
+            "value": fact.value,
+            "stated_by": fact.stated_by,
+            "quote": fact.quote,
+            "received_at": str(received_at)
+        }
+        for fact, received_at in rows
+    ]

@@ -16,9 +16,9 @@ class Urgency(str, Enum):
 
 
 class ReplyDraft(BaseModel):
-    contact_type: ContactType = Field(
-        description="buyer wants to buy from us, supplier wants to sell to us"
-    )
+    # No Field description on these two: next to an enum it changes the
+    # schema sent to Claude. The prompt explains what they mean.
+    contact_type: ContactType
     urgency: Urgency
     urgency_reason: str = Field(
         description="Why it is high, in under 12 words, otherwise empty"

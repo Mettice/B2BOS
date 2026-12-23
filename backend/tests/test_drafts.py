@@ -89,3 +89,11 @@ def test_a_waiting_draft_goes_away_once_the_company_answers(thread):
 
     assert update() == "no_reply_needed"
     assert draft_repository.get_latest_draft("a", "t") is None
+
+
+def test_the_schema_keeps_enums_free_of_extra_keys():
+    """Claude gets an enum as a plain reference, as in the facts schema."""
+    fields = ReplyDraft.model_json_schema()["properties"]
+
+    assert list(fields["contact_type"]) == ["$ref"]
+    assert list(fields["urgency"]) == ["$ref"]

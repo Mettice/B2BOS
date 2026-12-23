@@ -39,3 +39,7 @@ tmp/
 
 # Real customer emails used for the accuracy check
 evaluation/data/
+
+# Price lists
+*.xlsx
+*.xls

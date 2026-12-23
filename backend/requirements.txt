@@ -10,3 +10,4 @@ cryptography
 beautifulsoup4
 anthropic
 pytest
+openpyxl

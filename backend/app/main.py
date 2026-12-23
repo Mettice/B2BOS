@@ -14,6 +14,8 @@ from app.db.models import EmailClassificationRecord
 import asyncio
 from contextlib import asynccontextmanager
 from app.api.inbox import router as inbox_router
+from app.api.prices import router as prices_router
+from app.services.message_direction import check_company_addresses
 from app.services.sync_scheduler import (
     run_email_sync_forever,
     sync_all_accounts
@@ -41,6 +43,7 @@ app = FastAPI(
 
 
 
+check_company_addresses()
 Base.metadata.create_all(bind=engine)
 
 app.add_middleware(
@@ -49,6 +52,7 @@ app.add_middleware(
 )
 
 app.include_router(inbox_router)
+app.include_router(prices_router)
 
 
 @app.get('/')

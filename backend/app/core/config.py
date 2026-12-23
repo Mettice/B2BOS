@@ -21,6 +21,10 @@ class Settings:
         os.getenv("ANTHROPIC_DRAFT_MODEL") or ANTHROPIC_MODEL
     )
 
+    # Names shown on the page. Set them in .env, not in the code.
+    APP_NAME = os.getenv("APP_NAME") or "B2BOS"
+    COMPANY_NAME = os.getenv("COMPANY_NAME") or ""
+
     # How often new emails are fetched in the background, in minutes.
     # Set to 0 to turn the automatic sync off.
     EMAIL_SYNC_INTERVAL_MINUTES = float(

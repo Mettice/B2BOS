@@ -202,3 +202,21 @@ class ReplyDraftRecord(Base):
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         nullable=False
     )
+
+
+class PriceRecord(Base):
+    """One product of the price list. Prices are EXW, net, in EUR."""
+    __tablename__ = "prices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    category = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    units_per_case = Column(Integer, nullable=True)
+
+    # A pack such as "12x24", when it is not a single number.
+    case_text = Column(String, nullable=False)
+    cases_per_pallet = Column(Integer, nullable=True)
+
+    # Empty means "on request".
+    unit_price = Column(Float, nullable=True)
+    updated_at = Column(DateTime, nullable=False)

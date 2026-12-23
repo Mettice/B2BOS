@@ -3,252 +3,494 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
-<title>Replies to approve</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src 'self'">
+<title>Review Desk</title>
 <style>
-  :root { --ink:#17242b; --soft:#566770; --line:#d3dce0; --bg:#eef2f3; --card:#fff; --action:#0b5c74;
-          --alert:#9c2f1f; --alert-bg:#fbeae6; --blank:#fff3c4; --blank-line:#c79a1a; --ok:#1d6b45; }
-  * { box-sizing:border-box; }
-  [hidden] { display:none !important; }
-  body { margin:0; font:16px/1.5 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--bg); }
-  header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:12px 20px; background:var(--ink); color:#fff; }
-  header h1 { font-size:17px; margin:0 auto 0 0; }
-  button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); cursor:pointer; }
-  button:disabled { opacity:.5; cursor:default; }
-  button.main { background:var(--action); border-color:var(--action); color:#fff; }
-  :focus-visible { outline:3px solid #4fa3bd; outline-offset:1px; }
-  .layout { display:grid; grid-template-columns:320px minmax(0,1fr); min-height:calc(100vh - 62px); }
-  nav { border-right:1px solid var(--line); background:var(--card); }
-  nav h2 { font-size:14px; color:var(--soft); margin:0; padding:16px 18px 6px; }
-  nav button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 18px; }
-  nav button[aria-current=true] { background:#e0edf1; box-shadow:inset 4px 0 var(--action); }
-  nav b, nav span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .soft { color:var(--soft); font-size:14px; }
-  .urgent { color:var(--alert); font-size:14px; font-weight:600; white-space:normal !important; }
-  main { padding:24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:24px; align-items:start; }
-  main > .full { grid-column:1/-1; }
-  h2.title { font-size:22px; line-height:1.3; margin:0; overflow-wrap:anywhere; } h3 { font-size:16px; margin:0 0 8px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; }
-  .card + .card { margin-top:16px; }
-  .check { background:var(--alert-bg); border-color:#ecc4bb; }
-  ul { margin:0; padding-left:20px; } li + li { margin-top:6px; }
-  details { border-top:1px solid var(--line); padding:10px 0; } details:first-of-type { border-top:0; }
-  summary { cursor:pointer; } .body { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px; }
-  #reply { overflow-wrap:anywhere; }
-  .line { min-height:1.5em; white-space:pre-wrap; display:flex; gap:8px; align-items:start; padding:1px 0; }
-  .line > div { flex:1; min-width:0; }
-  .line .remove { padding:1px 8px; font-size:13px; color:var(--soft); }
-  .blank { font:inherit; color:inherit; background:var(--blank); border:0; border-bottom:2px solid var(--blank-line); border-radius:4px 4px 0 0;
-           padding:2px 6px; max-width:100%; resize:none; overflow:hidden; vertical-align:top; }
-  .blank.filled { background:#e3f1e9; border-color:var(--ok); }
-  .blank::placeholder { color:#6d5615; opacity:1; }
-  #raw { width:100%; min-height:380px; font:inherit; padding:10px; border:1px solid var(--line); border-radius:6px; }
-  .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
-  #message { min-height:1.5em; margin:10px 0 0; }
-  @media (max-width:1050px) { main { grid-template-columns:minmax(0,1fr); } }
-  @media (max-width:760px) { .layout { grid-template-columns:minmax(0,1fr); } nav { border-right:0; max-height:42vh; overflow:auto; } main { padding:16px; } }
+  @font-face { font-family:Inter; font-weight:100 900; font-display:swap; src:url(/inbox/fonts/inter-latin-wght-normal.woff2) format("woff2"); }
+  @font-face { font-family:Inter; font-weight:100 900; font-display:swap; src:url(/inbox/fonts/inter-latin-ext-wght-normal.woff2) format("woff2"); unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F; }
+  :root { --rail:#03291d; --rail2:#1c4435; --pine:#06381f; --ink:#0f1b16; --soft:#56635d; --line:#e9e7e2; --bg:#faf8f5; --card:#fff;
+          --leaf:#138a43; --mint:#dbf6d9; --mint2:#eefaed; --amber:#fdf0d8; --amber-ink:#8f4a00; --rose:#fde3e0; --rose-ink:#b8160f; --blank:#ffe79a; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  html,body { height:100%; }
+  body { margin:0; font:15px/1.5 Inter,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns:248px minmax(0,1fr); }
+  h1,h2,h3,p,ul,ol { margin:0; } ul,ol { padding:0; list-style:none; } h1,h2,h3 { line-height:1.3; letter-spacing:-.02em; } b,h1,h2,h3 { font-weight:700; }
+  button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--line); background:var(--card); border-radius:9px; padding:9px 14px; } button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid #e08a00; outline-offset:2px; }
+  svg.i { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .soft { color:var(--soft); } .small { font-size:13.5px; } .plain { border:0; background:none; padding:6px; border-radius:8px; display:grid; place-items:center; } .plain:hover { background:#f1efeb; }
+  .link { border:0; background:none; padding:0; text-decoration:underline; text-underline-offset:3px; font-weight:600; }
+
+  .rail { background:linear-gradient(170deg,#032d20,#021f16); color:#fff; padding:22px 14px 18px; display:flex; flex-direction:column; min-height:0; overflow:auto; }
+  .brand { display:flex; gap:13px; align-items:center; padding:0 10px 30px; } .brand b { display:block; font-size:21px; line-height:1.2; letter-spacing:-.02em; overflow-wrap:anywhere; } .brand small { font-size:13.5px; color:#c5d6cd; }
+  .rail nav button,.account { width:100%; display:flex; align-items:center; gap:15px; text-align:left; border:0; background:none; padding:12px 14px; margin-bottom:4px; border-radius:11px; color:#eef5f1; white-space:nowrap; font-size:14.5px; }
+  .rail nav button:hover:not(:disabled) { background:#123a2c; } .rail nav button[aria-current=page] { background:var(--rail2); font-weight:600; } .rail nav button:disabled { opacity:1; color:#a3b9af; }
+  .rail nav em { margin-left:auto; font-style:normal; font-size:12px; } .rail nav .count { background:#fff; color:var(--pine); font-weight:700; font-size:13.5px; border-radius:20px; padding:1px 11px; }
+  .rail hr { border:0; border-top:1px solid #2a4a3d; margin:10px 10px; } .account span { flex:1; } .ok { width:20px; height:20px; border-radius:50%; background:#1fae54; color:#fff; padding:3px; stroke-width:3.4 !important; } .ok.bad { background:#e2453b; }
+  .company { margin-top:auto; background:var(--rail2); border-radius:12px; padding:14px; display:flex; gap:12px; align-items:center; } .company div { min-width:0; } .company b { font-size:14.5px; display:block; overflow-wrap:anywhere; } .company small { font-size:12.5px; color:#cfded6; } .company i { width:38px; height:38px; border-radius:50%; background:#436657; display:grid; place-items:center; flex:none; }
+
+  .page { display:grid; grid-template-rows:auto auto auto minmax(0,1fr); min-height:0; min-width:0; padding:16px 16px 16px 20px; }
+  header { display:flex; gap:16px; align-items:center; } header > div:first-child { flex:1; min-width:0; } header h1 { font-size:28px; } header p { color:#3d4943; }
+  .sync { border-radius:30px; display:flex; gap:10px; align-items:center; padding:10px 18px; font-weight:500; box-shadow:0 1px 4px #0000000a; } .sync svg { color:var(--leaf); } .sync.on svg { animation:turn 1s linear infinite; } @keyframes turn { to { transform:rotate(360deg); } }
+  .bell { width:44px; height:44px; padding:0; border-radius:50%; display:grid; place-items:center; position:relative; } .bell i { position:absolute; right:6px; top:5px; width:11px; height:11px; border-radius:50%; background:#e11313; border:2px solid #fff; }
+  .me { width:46px; height:46px; border-radius:50%; background:var(--pine); color:#fff; display:grid; place-items:center; font-weight:600; font-size:19px; }
+  #notice { background:var(--rose); color:#7d120d; border-radius:9px; padding:10px 14px; margin-top:12px; overflow-wrap:anywhere; }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:16px 0 14px; }
+  .stats li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:flex; gap:18px; align-items:center; position:relative; } .stats i { width:56px; height:56px; border-radius:50%; display:grid; place-items:center; background:var(--mint); color:var(--pine); flex:none; } .stats i svg { width:28px; height:28px; }
+  .stats li:nth-child(2) i { background:#e6eafb; color:#1f49c9; } .stats li:nth-child(3) { background:#fffaf2; border-color:#f6e8d2; } .stats li:nth-child(3) i { background:#fdeccf; color:#c65a00; } .stats li:nth-child(4) i { color:var(--leaf); }
+  .stats b { display:block; font-size:27px; line-height:1.15; letter-spacing:-.02em; } .stats em { position:absolute; right:11px; top:11px; font-style:normal; font-size:12.5px; font-weight:600; background:var(--mint2); color:#12692f; border-radius:20px; padding:2px 9px; }
+
+  .desk { display:grid; grid-template-columns:minmax(260px,25fr) minmax(0,37fr) minmax(385px,35fr); gap:12px; min-height:0; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:13px; min-height:0; min-width:0; display:flex; flex-direction:column; overflow:hidden; } .scroll { flex:1; min-height:0; overflow:auto; }
+  .in-head { display:flex; align-items:center; justify-content:space-between; padding:14px 14px 10px 17px; } .in-head h2 { font-size:17.5px; } .in-head button { padding:8px; display:grid; } .in-head button.on { background:var(--mint); border-color:#a8dba9; }
+  .filters { display:flex; gap:2px; padding:0 12px 12px; } .filters button { border:0; padding:8px 9px; font-size:13.5px; font-weight:500; white-space:nowrap; flex:auto; } .filters button:hover { background:#f3f1ed; } .filters button[aria-pressed=true] { background:var(--pine); color:#fff; font-weight:600; }
+  .ticket { width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; padding:13px 17px 13px 15px; display:grid; grid-template-columns:44px minmax(0,1fr); gap:0 13px; } .ticket:hover { background:#faf9f6; } .ticket[aria-current=true] { background:var(--mint); border-radius:10px; border-color:transparent; }
+  .face { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:15.5px; flex:none; background:#cdeecb; color:#0c5a2a; } .face.f1 { background:#eceae7; color:#333c38; } .face.f2 { background:#ecdff8; color:#4a2292; } .face.f3 { background:#dce8fb; color:#1c49a0; } .face.f4 { background:#fbe6cf; color:#7c4200; }
+  .ticket .top { display:flex; justify-content:space-between; gap:8px; } .ticket .top b,.ticket .sub { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ticket .sub { display:block; font-size:13.8px; margin-bottom:7px; } .ticket .top span { flex:none; font-size:13.5px; }
+  .low3 { display:flex; justify-content:space-between; align-items:center; } .low3 svg { width:17px; height:17px; fill:#eda500; stroke:#b87f00; }
+  .pri { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:600; border-radius:20px; padding:2px 10px 2px 7px; background:var(--amber); color:var(--amber-ink); } .pri svg { width:13px; height:13px; } .pri.high { background:var(--rose); color:var(--rose-ink); } .pri.low { background:#d9f7dc; color:#12692f; }
+
+  .talk { padding:17px 20px 22px; } .talk > h2 { font-size:18px; overflow-wrap:anywhere; } .who { display:flex; gap:13px; align-items:center; padding:13px 0 15px; border-bottom:1px solid var(--line); } .who div { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.45; } #star[aria-pressed=true] svg { fill:#eda500; stroke:#b87f00; }
+  .mail-head { display:flex; justify-content:space-between; gap:12px; padding:17px 0 11px; } .mail-head span { flex:none; } .mail .body { white-space:pre-wrap; overflow-wrap:anywhere; padding-bottom:20px; line-height:1.6; }
+  .older { border-top:1px solid var(--line); } .older > summary { cursor:pointer; padding:14px 0; font-weight:500; list-style:none; display:flex; gap:9px; align-items:center; } .older > summary::-webkit-details-marker { display:none; } .older[open] > summary svg { transform:rotate(180deg); } .older .mail { border-left:3px solid var(--line); padding-left:15px; margin-bottom:10px; } .older .mail.ours { border-color:#9ed5a1; } .older .mail-head { padding-top:4px; } .older .mail .body { padding-bottom:8px; }
+  mark { color:inherit; background:linear-gradient(#cdf3c8,#cdf3c8) no-repeat 0 0/100% 100%; border-radius:3px; padding:1px 2px; box-decoration-break:clone; -webkit-box-decoration-break:clone; } .reading mark { animation:sweep .4s ease-out both; animation-delay:calc(var(--n)*.1s); } @keyframes sweep { from { background-size:0 100%; } } mark.hit { box-shadow:0 0 0 2.5px #e08a00; }
+  .tag { font-size:11.5px; font-weight:600; color:#0c5a2a; border:1px solid #9ed5a1; border-radius:5px; padding:0 5px; margin:0 3px 0 5px; white-space:nowrap; user-select:none; }
+
+  .ai-head { background:linear-gradient(90deg,#d3f3d0,#f1fbf0); padding:16px 18px 14px 20px; display:flex; align-items:center; gap:12px; color:var(--pine); } .ai-head svg { width:25px; height:25px; } .ai-head h2 { flex:1; font-size:19px; color:var(--ink); } .badge { background:#e8faea; color:#12692f; font-weight:600; font-size:13.5px; border-radius:20px; padding:4px 13px; display:flex; gap:6px; align-items:center; } .badge svg { width:14px; height:14px; stroke-width:3; }
+  .tabs { display:flex; padding:0 16px; border-bottom:1px solid var(--line); } .tabs button { flex:1; border:0; border-bottom:3px solid transparent; border-radius:0; background:none; padding:12px 4px 10px; font-weight:500; white-space:nowrap; } .tabs button[aria-selected=true] { border-color:var(--pine); font-weight:700; }
+  .pane { padding:16px 17px 20px; } .cardlet { border:1px solid var(--line); border-radius:11px; padding:14px 15px; } .cardlet h3,.next h3,.ctx h3 { font-size:16px; display:flex; align-items:center; gap:10px; margin-bottom:9px; } .cardlet h3 svg,.next h3 svg { color:var(--leaf); }
+  .facts li { position:relative; padding-left:17px; } .facts li + li { margin-top:7px; } .facts li::before { content:""; position:absolute; left:2px; top:9px; width:6px; height:6px; border-radius:50%; background:var(--leaf); } .facts button { border:0; background:none; padding:0; text-align:left; border-radius:4px; overflow-wrap:anywhere; } .facts button:hover,.facts button[aria-pressed=true] { background:var(--mint); }
+  .next { margin-top:19px; } .next p { background:var(--amber); border-radius:10px; padding:12px 14px; } .next p + p { margin-top:7px; } .next .now { background:var(--rose); color:#7d120d; font-weight:600; }
+  .ctx + .ctx { margin-top:21px; } .risks li { background:var(--amber); border-radius:9px; padding:10px 13px; } .risks li.bad { background:var(--rose); color:#7d120d; } .risks li + li { margin-top:6px; }
+  .slip { display:grid; grid-template-columns:1fr 1fr; gap:7px; } .box { border:1px solid var(--line); border-radius:9px; padding:8px 11px; text-align:left; display:flex; flex-direction:column; min-width:0; } button.box:hover { border-color:#8ccb92; } .box[aria-pressed=true] { background:var(--mint2); border-color:var(--leaf); } .box > * { overflow-wrap:anywhere; line-height:1.4; } .box .name,.box .by { font-size:12.8px; color:var(--soft); } .box .value { font-weight:600; } .box.differs { background:var(--rose); border-color:#f2b8b2; } .box.differs .name { color:var(--rose-ink); font-weight:600; }
+  .log li { padding-left:26px; position:relative; margin-bottom:7px; } .log svg { position:absolute; left:0; top:4px; width:15px; height:15px; color:var(--leaf); stroke-width:3; }
+
+  .recall { width:100%; text-align:left; border:0; background:var(--amber); padding:9px 13px; margin-bottom:14px; font-weight:500; }
+  .line { min-height:1.5em; display:flex; gap:10px; align-items:start; border-radius:4px; } .line > div { flex:1; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; } .line.changed { background:#e2f8df; box-shadow:-3px 0 0 var(--leaf); }
+  .blank { font:inherit; color:inherit; background:var(--blank); border:0; border-radius:5px; padding:1px 7px; margin:1px 0; max-width:100%; resize:none; overflow:hidden; vertical-align:top; } .blank::placeholder { color:#5d4a00; opacity:1; } .blank.filled { background:var(--mint); font-weight:600; } .cut { flex:none; border:0; background:none; padding:0 5px; color:var(--soft); font-size:13px; text-decoration:underline; text-underline-offset:2px; }
+  #raw { width:100%; min-height:300px; font:inherit; color:inherit; padding:11px; border:1px solid var(--leaf); border-radius:9px; }
+
+  .offer { background:#f4f8fd; border:1px solid #cfdff3; border-radius:9px; padding:8px 11px; margin:5px 0 8px; font-size:13.5px; } .offer > p { overflow-wrap:anywhere; } .offer .warn { color:#8f4a00; margin-top:5px; } .offer input { width:100%; font:inherit; color:inherit; border:1px solid #b9cde6; border-radius:8px; padding:7px 10px; } .offer .link { color:#1c49a0; font-size:13.5px; }
+  .pick { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; } .pick button { padding:4px 10px; border-color:#b9cde6; font-size:13px; } .pick button:hover { background:#e4eefb; } .pick .best { background:#1c49a0; border-color:#1c49a0; color:#fff; font-weight:600; } .pick .best:hover { background:#163b83; } .offer li { border-top:1px solid #dbe6f4; padding:8px 0; } .offer ul { margin-top:8px; max-height:260px; overflow:auto; } .fill { width:100%; margin-bottom:14px; border-color:#b9cde6; background:#f4f8fd; color:#1c49a0; font-weight:600; }
+  .tools { display:flex; gap:10px; align-items:center; margin:16px 0 12px; flex-wrap:wrap; } .tools input[type=search] { flex:1; min-width:200px; max-width:460px; font:inherit; color:inherit; padding:9px 14px; border:1px solid #cfd8d2; border-radius:9px; background:#fff; } .tools button[aria-pressed=true] { background:var(--amber); border-color:#eccb94; } #upload { background:var(--pine); color:#fff; border-color:var(--pine); font-weight:600; margin-left:auto; }
+  .sheet { overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; } .sheet table { border-collapse:collapse; width:100%; } .sheet th { position:sticky; top:0; z-index:1; background:#eef6ee; text-align:left; font-size:13.5px; padding:10px 13px; white-space:nowrap; } .sheet td { padding:6px 13px; border-top:1px solid var(--line); } .sheet .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .sheet td input { width:104px; font:inherit; color:inherit; text-align:right; border:1px solid #d5dcd7; border-radius:7px; padding:5px 9px; background:#fff; } .sheet td input:hover { border-color:#8ccb92; } .sheet .odd td { background:#fffaf0; } #no-prices { padding:9vh 30px; text-align:center; } #no-prices p { max-width:52ch; margin:8px auto 0; }
+
+  .chat { border-top:1px solid var(--line); padding:10px 14px 11px; background:#fbfdfb; } #thread { max-height:min(27vh,250px); overflow:auto; display:flex; flex-direction:column; gap:7px; padding-bottom:9px; } #thread:empty { display:none; }
+  .say { max-width:88%; border-radius:13px; padding:8px 13px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--mint2); align-self:flex-start; border-bottom-left-radius:4px; font-size:14.5px; } .say.person { background:var(--pine); color:#fff; align-self:flex-end; border-radius:13px 13px 4px 13px; } .say.bad { background:var(--rose); color:#7d120d; } .say p { margin-top:5px; font-weight:600; color:#7d120d; } .say .link { margin-top:3px; display:block; font-size:13.5px; } .say.wait { color:var(--soft); }
+  #chat-toggle { display:block; margin:0 0 8px auto; color:var(--soft); font-weight:500; } .chips { display:flex; gap:6px; flex-wrap:wrap; padding-bottom:9px; } .chips button { font-size:13px; padding:4px 11px; border-radius:20px; border-color:#b9ddbb; color:#0c5a2a; font-weight:500; } .chips button:hover { background:var(--mint2); }
+  .ask { display:flex; align-items:flex-end; border:1px solid #cfd8d2; border-radius:12px; background:#fff; padding:4px; } .ask:focus-within { border-color:var(--leaf); box-shadow:0 0 0 3px #d3f3d0; } .ask textarea { flex:1; min-width:0; border:0; outline:0; font:inherit; color:inherit; background:none; resize:none; padding:7px 9px; max-height:120px; } .ask textarea::placeholder { color:#66716b; } .ask button { background:var(--pine); color:#fff; border:0; padding:9px; display:grid; border-radius:9px; } .ask button svg { width:18px; height:18px; }
+  .foot { border-top:1px solid var(--line); padding:12px 14px 9px; } .foot > div { display:flex; gap:10px; } .foot .main { flex:1; background:var(--pine); border-color:var(--pine); color:#fff; } .foot .approve { flex:1.15; background:var(--mint2); border-color:#a8dba9; color:#0c4d25; } .foot .main:hover:not(:disabled) { background:#0b4c2b; } .foot .approve:hover:not(:disabled) { background:var(--mint); } .foot .main,.foot .approve { display:flex; gap:9px; align-items:center; justify-content:center; font-weight:600; padding:11px 8px; white-space:nowrap; } .foot .main svg,.foot .approve svg { width:18px; height:18px; } #more { padding:0 12px; } #message { font-size:13px; color:var(--soft); margin-top:6px; min-height:1.5em; }
+
+  .calm { grid-column:2/-1; padding:12vh 40px; } .calm h2 { font-size:23px; } .calm p { margin-top:8px; max-width:54ch; }
+  .rows { overflow:auto; margin-top:18px; } .rows > li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:13px 16px; margin-bottom:9px; display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:0 14px; align-items:center; } .rows p { overflow-wrap:anywhere; } .rows > li > details { grid-column:2/-1; margin-top:7px; } .rows summary { cursor:pointer; color:var(--soft); } .rows pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; margin:9px 0 3px; } .rows .mail { border-top:1px solid var(--line); margin-top:10px; } .list-page { grid-template-rows:auto auto minmax(0,1fr); }
+  #menu { position:fixed; z-index:6; background:#fff; border:1px solid var(--line); border-radius:11px; box-shadow:0 10px 32px #0b2a1c2e; padding:6px; width:270px; } #menu button { display:block; width:100%; text-align:left; border:0; padding:9px 12px; } #menu button:hover:not(:disabled) { background:var(--mint2); } #menu p { padding:9px 12px; } #menu button[aria-checked=true] { font-weight:700; background:var(--mint2); }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:11px 13px 11px 19px; border-radius:11px; display:flex; gap:15px; align-items:center; max-width:calc(100vw - 32px); z-index:7; } #toast button { background:none; border-color:#6f9c8d; padding:5px 13px; } #back { display:none; }
+
+  @media (max-width:1420px) { body { grid-template-columns:206px minmax(0,1fr); } .rail { padding-left:10px; padding-right:10px; } .brand { padding:0 6px 24px; gap:10px; } .brand b { font-size:18.5px; } .rail nav button,.account { gap:10px; padding:10px 10px; font-size:14px; } .wide { display:none; } .desk { grid-template-columns:266px minmax(0,1fr) 385px; gap:10px; } .page { padding:14px 12px 12px 14px; } .stats li { gap:12px; } .stats i { width:46px; height:46px; } .filters { padding:0 8px 10px; } .filters { gap:0; } .filters button { padding:7px 5px; font-size:12.5px; } }
+  @media (max-height:820px) and (min-width:1091px) { header h1 { font-size:23px; } header p { font-size:14px; } .stats { margin:10px 0; } .stats li { padding:7px 14px; } .stats i { width:42px; height:42px; } .stats i svg { width:22px; height:22px; } .stats b { font-size:21px; } .ai-head { padding:10px 18px; } .tabs button { padding:9px 4px 7px; } .brand { padding-bottom:18px; } .rail nav button,.account { padding-top:8px; padding-bottom:8px; } }
+  @media (max-width:1090px) {
+    html,body { height:auto; } body,.page,.desk { display:block; } .rail { padding:12px 14px; display:block; } .brand { padding:0 0 10px; } .rail nav { display:flex; gap:4px; overflow:auto; } .rail nav button { width:auto; white-space:nowrap; } .rail nav button:disabled,.rail hr,.account,.company { display:none; }
+    .panel { margin-bottom:14px; overflow:visible; } .scroll { overflow:visible; } .stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .talk-panel,.ai,.calm { display:none !important; } .viewing .queue { display:none; } .viewing.desk { display:flex; flex-direction:column; } .viewing .talk-panel,.viewing .ai { display:flex !important; } .ai { overflow:hidden; } .viewing #back { display:block; align-self:flex-start; margin-bottom:12px; }
+  }
+  @media (max-width:640px) { .page { padding:14px 12px; } header { flex-wrap:wrap; gap:10px; } header > div:first-child { flex:1 1 100%; } .me { margin-left:auto; } .stats { gap:8px; } .stats li { padding:10px; gap:10px; } .stats i { width:36px; height:36px; } .stats i svg { width:20px; height:20px; } .stats b { font-size:20px; } .stats span { font-size:13px; line-height:1.3; display:block; } .stats em { display:none; } .rows > li { grid-template-columns:44px minmax(0,1fr); } .rows > li > button { grid-column:2; justify-self:start; margin-top:7px; } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="count">Replies to approve</h1>
-  <span id="sync-status" role="status"></span>
-  <button id="sync">Check for new emails</button>
-</header>
-<div class="layout">
-  <nav id="list" aria-label="Waiting for a reply"></nav>
-  <main id="empty"><p class="full" id="empty-text">Loading…</p></main>
-  <main id="detail" hidden>
-    <div class="full">
-      <h2 class="title" id="subject"></h2>
-      <div class="soft" id="contact"></div>
-      <div class="urgent" id="urgent"></div>
-    </div>
-    <div>
-      <section class="card"><h3>What they want</h3><div id="wants"></div></section>
-      <section class="card check" id="check-card"><h3>Check before you send</h3><ul id="checks"></ul></section>
-      <section class="card" id="missing-card"><h3>Still missing from them</h3><ul id="missing"></ul></section>
-      <section class="card"><h3>Conversation</h3><div id="conversation"></div></section>
-    </div>
-    <section class="card">
-      <h3>Your reply</h3>
-      <div id="reply"></div>
-      <textarea id="raw" aria-label="Edit the reply" hidden></textarea>
-      <div class="actions">
-        <button class="main" id="copy">Copy reply</button>
-        <button id="sent">Mark as sent</button>
-        <button id="edit">Edit text</button>
-        <button id="dismiss">No reply needed</button>
+<svg hidden>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M3.500 12.500V5a1.500 1.500 0 011.500-1.500h7.500l8 8a1.500 1.500 0 010 2.100l-6.900 6.900a1.500 1.500 0 01-2.100 0zM8 8h.01"/></symbol><symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></symbol><symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol><symbol id="chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 012 2v9a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 10.5h.01M12 10.5h.01M16 10.5h.01"/></symbol><symbol id="pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 3L8 18.700zM13 20h7"/></symbol><symbol id="layers" viewBox="0 0 24 24"><path d="M12 3l9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 16.500L12 21l9-4.500"/></symbol><symbol id="bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V9M15 20v-8M20 20V4"/></symbol><symbol id="link" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.500"/><path d="M3 14h9M3 18h6M7 7h.01M15 17h6M18 14v6"/></symbol><symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/></symbol><symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></symbol><symbol id="sync-i" viewBox="0 0 24 24"><path d="M20 9A8.500 8.500 0 005 7L3.500 9M4 15a8.500 8.500 0 0015 2l1.500-2M3.500 4.500V9H8M20.500 19.500V15H16"/></symbol><symbol id="bell-i" viewBox="0 0 24 24"><path d="M6 10a6 6 0 0112 0c0 6 2.500 7 2.500 7h-17S6 16 6 10zM10 20.500h4"/></symbol><symbol id="spark" viewBox="0 0 24 24"><path d="M10 5l1.900 5.100L17 12l-5.100 1.900L10 19l-1.900-5.100L3 12l5.100-1.900zM18.500 3v5M16 5.500h5M18.500 17v4M16.500 19h4"/></symbol><symbol id="check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol><symbol id="done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.300l2.800 2.800L16 9.600"/></symbol><symbol id="funnel" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/></symbol><symbol id="bolt" viewBox="0 0 24 24"><path d="M13 3L6 13h5l-1 8 8-11h-5.500z"/></symbol><symbol id="star-i" viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></symbol><symbol id="dots" viewBox="0 0 24 24"><path stroke-width="3" d="M12 5h.01M12 12h.01M12 19h.01"/></symbol><symbol id="dots-h" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol><symbol id="down" viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></symbol><symbol id="note" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol><symbol id="target" viewBox="0 0 24 24"><path d="M20.500 11a8.500 8.500 0 11-7.500-7.500M16 12a4 4 0 11-4-4M12 12l6-6M18 3v3h3"/></symbol><symbol id="send" viewBox="0 0 24 24"><path d="M21 3L3 10.500l6.500 3L13 20zM9.500 13.500L21 3"/></symbol>
+</svg>
+<aside class="rail">
+  <div class="brand"><svg width="44" height="46" viewBox="0 0 44 46" aria-hidden="true"><path d="M43 1C24 5 12 14 13 32c0 5 2 9 4 13C35 41 44 25 43 1z" fill="#3fae49"/><path d="M43 1C30 12 20 26 17 45 35 41 44 25 43 1z" fill="#8ed081"/><path d="M0 13c1 17 6 27 17 32 0-14-5-26-17-32z" fill="#dff3da"/></svg><div><b id="app-name"></b><small>AI Email Assistant</small></div></div>
+  <nav aria-label="Pages">
+    <button disabled><svg class="i"><use href="#home"/></svg>Overview<em>Soon</em></button>
+    <button data-page="desk"><svg class="i"><use href="#mail"/></svg>Review Desk<em class="count" id="badge" hidden></em></button>
+    <button data-page="conversations"><svg class="i"><use href="#chat"/></svg>Conversations</button>
+    <button data-page="drafts"><svg class="i"><use href="#pen"/></svg>Drafts</button>
+    <button data-page="prices"><svg class="i"><use href="#tag"/></svg>Price List</button>
+    <button disabled><svg class="i"><use href="#layers"/></svg>Knowledge Base<em>Soon</em></button>
+    <button disabled><svg class="i"><use href="#bars"/></svg>Reports<em>Soon</em></button>
+    <hr>
+    <p class="account" id="account"><svg class="i"><use href="#link"/></svg><span>Email Account</span><svg class="i ok" id="account-ok" role="img"><use href="#check"/></svg></p>
+    <hr>
+    <button disabled><svg class="i"><use href="#gear"/></svg>Settings<em>Soon</em></button>
+  </nav>
+  <div class="company" id="company-card"><i><svg class="i"><use href="#globe"/></svg></i><div><b id="company"></b><small>FMCG Wholesale &amp; Distribution</small></div></div>
+</aside>
+
+<main class="page" id="desk-page">
+  <header><div><h1>Review Desk</h1><p>Review, edit and approve AI responses.</p></div>
+    <button class="sync" id="sync" title="Check the mailbox now"><svg class="i"><use href="#sync-i"/></svg><span id="sync-text" role="status">Starting</span></button>
+    <button class="bell" id="bell" aria-label="Notifications"><svg class="i"><use href="#bell-i"/></svg><i id="bell-dot" hidden></i></button><span class="me" id="me" aria-hidden="true"></span></header>
+  <p id="notice" role="status" hidden></p><span id="no-notice"></span>
+  <ul class="stats">
+    <li><i><svg class="i"><use href="#mail"/></svg></i><div><b id="s-emails">0</b><span>Emails synced</span></div><em id="w-emails" hidden></em></li>
+    <li><i><svg class="i"><use href="#chat"/></svg></i><div><b id="s-talks">0</b><span>Conversations</span></div><em id="w-talks" hidden></em></li>
+    <li><i><svg class="i"><use href="#spark"/></svg></i><div><b id="s-wait">0</b><span>Awaiting approval</span></div></li>
+    <li><i><svg class="i"><use href="#done"/></svg></i><div><b id="s-sent">0</b><span>Responses sent</span></div></li>
+  </ul>
+  <div class="desk" id="desk">
+    <button id="back">Back to the inbox</button>
+    <section class="panel queue" aria-label="Inbox"><div class="in-head"><h2><span class="wide">Inbox • </span><span id="in-title">Needs Review</span></h2><button id="filter" aria-label="Filter by contact"><svg class="i"><use href="#funnel"/></svg></button></div><div class="filters" id="filters"></div><div class="scroll" id="queue"></div></section>
+    <section class="calm" id="calm"><h2 id="calm-title">Opening the desk</h2><p class="soft" id="calm-text"></p></section>
+    <section class="panel talk-panel" id="talk-panel" hidden aria-label="Email"><div class="scroll" id="talk-scroll"><div class="talk">
+      <h2 id="subject"></h2>
+      <div class="who"><span id="face"></span><div><b id="name"></b> <span class="soft" id="address"></span><br><span id="to"></span></div><button class="plain" id="star" aria-label="Star"><svg class="i"><use href="#star-i"/></svg></button><button class="plain" id="mail-more" aria-label="More for this email"><svg class="i"><use href="#dots"/></svg></button></div>
+      <div id="latest"></div>
+      <details class="older" id="older"><summary><svg class="i"><use href="#down"/></svg><span id="older-title"></span></summary><div id="older-list"></div></details>
+    </div></div></section>
+    <section class="panel ai" id="ai" hidden aria-label="AI Assistant">
+      <div class="ai-head"><svg class="i"><use href="#spark"/></svg><h2>AI Assistant</h2><span class="badge"><svg class="i"><use href="#check"/></svg>Analysed</span></div>
+      <div class="tabs" role="tablist"><button role="tab" id="tab-summary" aria-controls="summary">Summary</button><button role="tab" id="tab-draft" aria-controls="draft">Draft Response</button><button role="tab" id="tab-context" aria-controls="context">Context</button></div>
+      <div class="scroll" id="ai-scroll">
+        <div class="pane" id="summary" role="tabpanel" aria-labelledby="tab-summary"><div class="cardlet"><h3><svg class="i"><use href="#note"/></svg>Enquiry Summary</h3><ul class="facts" id="facts"></ul></div><div class="next"><h3><svg class="i"><use href="#target"/></svg>Suggested Next Action</h3><p class="now" id="urgent"></p><p id="next"></p></div></div>
+        <div class="pane" id="draft" role="tabpanel" aria-labelledby="tab-draft" hidden><button class="recall" id="recall"></button><button class="fill" id="fill" hidden></button><div id="reply"></div><textarea id="raw" aria-label="Edit the reply" hidden></textarea></div>
+        <div class="pane" id="context" role="tabpanel" aria-labelledby="tab-context" hidden>
+          <section class="ctx" id="risk-part"><h3>Check before you send</h3><ul class="risks" id="risks"></ul></section>
+          <section class="ctx" id="ask-part"><h3>They haven't told you yet</h3><ul class="facts" id="asks"></ul></section>
+          <section class="ctx"><h3>Deal details</h3><div class="slip" id="slip"></div><p class="soft small" style="margin-top:7px">Press a detail to see the words it comes from.</p></section>
+          <section class="ctx"><h3>What the assistant did</h3><ul class="log" id="log"></ul></section>
+        </div>
       </div>
-      <p class="soft" id="message" role="status"></p>
+      <div class="chat"><button class="link small" id="chat-toggle" aria-controls="thread"></button><div id="thread" role="log" aria-label="Chat with the assistant"></div><div class="chips" id="chips"></div><form class="ask" id="ask"><textarea id="question" rows="1" maxlength="2000" aria-label="Message to the assistant" placeholder="Ask a question or tell me what to change"></textarea><button id="ask-go" aria-label="Send to the assistant"><svg class="i"><use href="#send"/></svg></button></form></div>
+      <div class="foot"><div><button class="main" id="main"><svg class="i"><use href="#pen"/></svg><span></span></button><button class="approve" id="approve"><svg class="i"><use href="#send"/></svg><span></span></button><button id="more" aria-label="More actions"><svg class="i"><use href="#dots-h"/></svg></button></div><p id="message" role="status"></p></div>
     </section>
-  </main>
-</div>
+  </div>
+</main>
+<main class="page list-page" id="conversations-page" hidden><header><div><h1>Conversations</h1><p>Every real business conversation in the mailbox. Spam and newsletters are left out.</p></div></header><span></span><ul class="rows" id="talks"></ul></main>
+<main class="page list-page" id="drafts-page" hidden><header><div><h1>Drafts</h1><p id="score"></p></div></header><span></span><ul class="rows" id="past"></ul></main>
+<main class="page list-page" id="prices-page" hidden><header><div><h1>Price List</h1><p id="price-info">Reference prices in EUR, net, EXW.</p></div></header>
+  <div class="tools"><input type="search" id="price-search" placeholder="Search a product" aria-label="Search a product"><button id="price-odd" aria-pressed="false"></button><button id="upload">Upload Excel</button><input type="file" id="price-file" accept=".xlsx" hidden></div>
+  <div class="sheet"><table id="price-table"><thead><tr><th>Category</th><th>Product</th><th class="n">Units/case</th><th class="n">Cases/pallet</th><th class="n">Unit price</th><th class="n">Case price</th><th class="n">Pallet price</th><th>Updated</th></tr></thead><tbody id="price-rows"></tbody></table><div id="no-prices" hidden><h2></h2><p class="soft"></p></div></div></main>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="undo">Undo</button></div>
+
 <script>
 const $ = id => document.getElementById(id);
-const BLANK = /\[[^\[\]]+\]/g;
-let drafts = [], current = null, text = "", values = {}, editing = false, copied = false;
+const BLANK = /\[[^\[\]]+\]/g, FREE = /^(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|proton|protonmail|gmx|web|orange|free|aol|msn|seznam)\./, LEVEL = { high: "High", normal: "Medium", low: "Low" };
+let drafts = [], current = null, w = null, editing = false, copied = false, changed = new Set(), tab = "summary", filter = "all", people = "all", picked = null, status = {}, busy = false, chatOpen = false, toastTimer;
 
 function el(tag, content, cls) { const n = document.createElement(tag); if (content != null) n.textContent = content; if (cls) n.className = cls; return n; }
-function when(value) { const d = new Date(value.replace(" ", "T") + "Z"); return isNaN(d) ? "" : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+function icon(id, cls = "") { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); s.setAttribute("class", "i " + cls); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#" + id); s.append(u); return s; }
+function many(n, one, more) { return `${n} ${n === 1 ? one : more || one + "s"}`; }
+function date(v) { const d = new Date(/[Z+]/.test(v.slice(10)) ? v : v.replace(" ", "T") + "Z"); return isNaN(d) ? null : d; }
+function when(v, short) { const d = date(v); if (!d) return ""; const today = d.toDateString() === new Date().toDateString(), time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); return short ? (today ? time : day) : `${today ? "Today" : day}, ${time}`; }
+/* A readable name from the address: the company, or the person on free mail. */
+function nameOf(address) {
+  const [user, domain = ""] = address.toLowerCase().split("@"), word = FREE.test(domain) ? user.replace(/\d+$/, "") : domain.split(".").slice(0, -1).filter(p => !["mail", "www", "co", "com"].includes(p)).pop() || user;
+  return word.split(/[._-]+/).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(" ") || address;
+}
+function face(address) { const n = nameOf(address).split(" "); return el("span", (n[1] ? n[0][0] + n[1][0] : n[0].slice(0, 2)).toUpperCase(), `face f${[...address].reduce((s, c) => s + c.charCodeAt(0), 0) % 5}`); }
+function badge(level) { const b = el("span", null, `pri ${level}`); b.append(icon("bolt"), LEVEL[level] || "Medium"); return b; }
+
 async function call(url, options) {
-  const response = await fetch(url, options);
+  const response = await fetch(url, options).catch(() => { throw new Error("The app isn't answering. Check that it is still running."); });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Try again.");
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That didn't work. Try again.");
   return data;
 }
 const post = (url, body) => call(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-/* Work in progress is kept in this browser, so a reload loses nothing. */
-const key = () => "draft:" + current.id;
-function remember() { try { localStorage.setItem(key(), JSON.stringify({ text, values })); } catch {} }
-function recall() { try { return JSON.parse(localStorage.getItem(key())); } catch { return null; } }
-function forget() { try { localStorage.removeItem(key()); } catch {} }
+/* Your work on a reply (text, filled blanks, chat) stays in this browser, so a reload loses nothing. */
+const works = {};
+function workOn(d) {
+  if (works[d.id]) return works[d.id];
+  let saved = null; try { saved = JSON.parse(localStorage.getItem("draft:" + d.id)); } catch {}
+  return works[d.id] = { id: d.id, text: saved?.text ?? d.draft, values: saved?.values ?? {}, chat: saved?.chat ?? [], waiting: false };
+}
+function remember(x = w) { try { localStorage.setItem("draft:" + x.id, JSON.stringify({ text: x.text, values: x.values, chat: x.chat })); } catch {} }
+let stars = {}; try { stars = JSON.parse(localStorage.getItem("stars")) || {}; } catch {}
 
 /* Blanks are numbered in the order they appear in the text. */
-function finalText() { let n = 0; return text.replace(BLANK, blank => { const v = (values[n++] || "").trim(); return v || blank; }); }
-function blanksLeft() { let n = 0, left = 0; for (const _ of text.matchAll(BLANK)) if (!(values[n++] || "").trim()) left++; return left; }
-
+function finalText(x = w) { let n = 0; return x.text.replace(BLANK, b => (x.values[n++] || "").trim() || b); }
+function blanks() { const found = [...w.text.matchAll(BLANK)].map(m => m[0]); return { total: found.length, left: found.filter((_, i) => !(w.values[i] || "").trim()) }; }
+const label = b => b.slice(1, -1).replace(/^(PRICE|CONFIRM)S?:\s*/i, (_, x) => x.toUpperCase() === "PRICE" ? "Price: " : "Confirm: ");
 function fit(box) {
-  const shown = box.value || box.placeholder;
-  box.style.width = shown.length > 34 || box.value.includes("\n") ? "100%" : Math.max(shown.length + 3, 8) + "ch";
-  box.style.height = "auto";
-  const empty = !box.value;
-  if (empty) box.value = box.placeholder;
-  box.style.height = box.scrollHeight + 2 + "px";
-  if (empty) box.value = "";
+  const shown = box.value || box.placeholder, empty = !box.value;
+  box.style.width = shown.length > 32 || box.value.includes("\n") ? "100%" : Math.max(shown.length * 1.02 + 3, 8) + "ch";
+  box.style.height = "auto"; if (empty) box.value = box.placeholder; box.style.height = box.scrollHeight + "px"; if (empty) box.value = "";
 }
+
+/* Prices: code looks up the list price for each blank. Nothing is filled in until you press it. */
+let matches = {}, prices = null, oddOnly = false; const searching = {};
+const priceOf = b => /^\[PRICES?:/i.test(b) ? b.slice(b.indexOf(":") + 1, -1).trim() : null;
+const askedPer = name => /pall?et/i.test(name) ? "pallet" : /\b(case|carton|box|karton|kiste|colis|caja|scatola)/i.test(name) ? "case" : "unit";
+const amount = (p, per) => `EUR ${p.prices[per]}/${per}`;
+async function findPrices() {
+  const names = [...new Set((w.text.match(BLANK) || []).map(priceOf).filter(n => n && !matches[n]))]; if (!names.length) return drawFill();
+  const mine = w; try { const found = await post("/api/prices/match", { texts: names.slice(0, 60) }); names.forEach((n, i) => { if (found[i]) matches[n] = found[i]; }); if (mine === w && !document.activeElement?.classList.contains("blank")) drawReply(); drawFill(); } catch {}
+}
+function sureBlanks() { return [...w.text.matchAll(BLANK)].map((m, i) => [i, matches[priceOf(m[0])], priceOf(m[0])]).filter(([i, m]) => m?.sure && !(w.values[i] || "").trim()); }
+function drawFill() { const n = sureBlanks().length; $("fill").hidden = n < 2 || editing || w.waiting; $("fill").textContent = `Fill ${n} prices from the list`; }
+$("fill").onclick = () => { sureBlanks().forEach(([i, m, name]) => { const p = m.products[0], per = askedPer(name); w.values[i] = amount(p, p.prices[per] ? per : "unit"); }); copied = false; remember(); drawReply(); drawActions(); };
+function pickPrice(p, name, use) {
+  const best = p.prices[askedPer(name)] ? askedPer(name) : "unit", row = el("div", null, "pick");
+  for (const per of ["unit", "case", "pallet"]) if (p.prices[per]) { const b = el("button", amount(p, per), per === best ? "best" : ""); b.setAttribute("aria-label", `Use ${amount(p, per)} for ${p.name}`); b.onclick = () => use(amount(p, per)); row.append(b); }
+  if (!p.prices.unit) row.append(el("span", "Price on request", "soft")); return row;
+}
+function offer(name, at) {
+  const found = matches[name]; if (!found || (w.values[at] || "").trim()) return null;
+  const box = el("div", null, "offer"), id = `${w.id}:${at}`, use = v => { w.values[at] = v; delete searching[id]; copied = false; remember(); drawReply(); drawActions(); };
+  if (id in searching) {
+    const input = el("input"), list = el("ul"); input.type = "search"; input.value = searching[id]; input.setAttribute("aria-label", "Search the price list");
+    const draw = async () => { searching[id] = input.value; if (!prices) prices = await call("/api/prices"); const words = input.value.toLowerCase().split(/\s+/).filter(Boolean), hits = words.length ? prices.filter(p => words.every(x => `${p.category} ${p.name}`.toLowerCase().includes(x))) : [], shown = hits.length ? hits.slice(0, 30) : input.value === name || !words.length ? found.products : [];
+      list.replaceChildren(...(shown.length ? shown.map(p => { const li = el("li"); li.append(el("b", p.name), pickPrice(p, name, use)); return li; }) : [el("li", "Nothing in the price list fits.", "soft")])); };
+    input.oninput = () => draw().catch(() => {}); const close = el("button", "Close", "link"); close.onclick = () => { delete searching[id]; drawReply(); }; box.append(input, list, close); draw().catch(() => {});
+  } else {
+    const other = el("button", found.sure ? "Choose another product" : found.products.length ? `${found.products.length === 6 ? "Several" : found.products.length} possible ${found.products.length === 1 ? "product" : "products"} in the price list` : "Not in the price list. Search", "link");
+    other.onclick = () => { searching[id] = name; drawReply(); const s = $("reply").querySelector(".offer input"); s?.focus(); s?.select(); };
+    if (found.sure) { const p = found.products[0], line = el("p", "Price list: "); line.append(el("b", p.name)); box.append(line, pickPrice(p, name, use)); const terms = current.deal_note.find(b => b.name === "Delivery terms")?.customer?.values.join(" ") || "", wants = `${name} ${terms}`.match(/\b(FCA|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b/i); if (wants) box.append(el("p", `The list price is EXW. They ask for ${wants[1].toUpperCase()}, so add the transport.`, "warn")); }
+    box.append(other);
+  }
+  return box;
+}
+const fitAll = () => document.querySelectorAll(".blank").forEach(fit);
 
 function drawReply() {
   let n = 0;
-  const lines = text.split("\n");
-  $("reply").replaceChildren(...lines.map((line, index) => {
-    const row = el("div", null, "line"), content = el("div");
-    let from = 0, has = false;
+  $("reply").inert = w.waiting;
+  $("reply").replaceChildren(...w.text.split("\n").flatMap((line, index) => {
+    const row = el("div", null, "line"), content = el("div"), below = []; let from = 0, has = false;
+    row.classList.toggle("changed", changed.has(index));
     for (const match of line.matchAll(BLANK)) {
-      const at = n++, box = el("textarea", null, "blank");
-      has = true;
-      content.append(line.slice(from, match.index));
-      from = match.index + match[0].length;
-      box.rows = 1;
-      box.placeholder = match[0].slice(1, -1);
-      box.setAttribute("aria-label", box.placeholder);
-      box.value = values[at] || "";
-      box.classList.toggle("filled", !!box.value.trim());
-      box.oninput = () => { values[at] = box.value; box.classList.toggle("filled", !!box.value.trim()); fit(box); copied = false; remember(); drawActions(); };
+      const at = n++, box = el("textarea", null, "blank"), name = priceOf(match[0]), help = name && offer(name, at); if (help) below.push(help); has = true; content.append(line.slice(from, match.index)); from = match.index + match[0].length;
+      box.rows = 1; box.placeholder = label(match[0]); box.setAttribute("aria-label", box.placeholder); box.value = w.values[at] || ""; box.classList.toggle("filled", !!box.value.trim());
+      box.oninput = () => { w.values[at] = box.value; box.classList.toggle("filled", !!box.value.trim()); fit(box); copied = false; remember(); drawActions(); drawFill(); }; box.onchange = () => setTimeout(() => { if (!document.activeElement?.classList.contains("blank") && !document.activeElement?.closest(".offer")) drawReply(); });
       content.append(box);
     }
-    content.append(line.slice(from));
-    row.append(content);
-    if (has) {
-      const remove = el("button", "Remove line", "remove");
-      remove.onclick = () => removeLine(index);
-      row.append(remove);
-    }
-    return row;
+    content.append(line.slice(from)); row.append(content);
+    if (has) { const cut = el("button", "Remove", "cut"); cut.setAttribute("aria-label", `Remove the line: ${line}`); cut.onclick = () => removeLine(index); row.append(cut); }
+    return [row, ...below];
   }));
-  document.querySelectorAll(".blank").forEach(fit);
+  fitAll(); drawFill();
 }
-
 function removeLine(index) {
-  const lines = text.split("\n"), count = s => (s.match(BLANK) || []).length;
-  const before = lines.slice(0, index).reduce((sum, l) => sum + count(l), 0), gone = count(lines[index]);
-  const kept = {};
-  for (const [i, v] of Object.entries(values)) { if (i < before) kept[i] = v; else if (i >= before + gone) kept[i - gone] = v; }
-  lines.splice(index, 1);
-  text = lines.join("\n"); values = kept; copied = false;
-  remember(); drawReply(); drawActions();
+  const lines = w.text.split("\n"), count = s => (s.match(BLANK) || []).length, before = lines.slice(0, index).reduce((s, l) => s + count(l), 0), gone = count(lines[index]), kept = {};
+  for (const [i, v] of Object.entries(w.values)) { if (i < before) kept[i] = v; else if (i >= before + gone) kept[i - gone] = v; }
+  lines.splice(index, 1); setText(lines.join("\n"), kept);
+}
+function setText(text, values = {}, marked = new Set()) { w.text = text; w.values = values; changed = marked; copied = false; remember(); drawReply(); drawActions(); findPrices(); }
+
+function drawActions(note) {
+  const { left } = blanks(), onDraft = tab === "draft", off = busy || w.waiting;
+  $("main").lastChild.textContent = onDraft ? (editing ? "Done Editing" : "Edit Text") : "Review Draft"; $("main").disabled = off && onDraft;
+  $("approve").lastChild.textContent = copied ? "Mark as Sent" : "Approve & Copy"; $("approve").disabled = off || editing || !finalText().trim(); $("more").disabled = off;
+  $("message").textContent = note || (editing ? "Finish editing before you approve." : copied ? "Copied. Send it from your mailbox, then mark it as sent." : left.length ? `${many(left.length, "blank")} to fill in before you approve.` : "Ready. Nothing goes out without you.");
+  $("next").textContent = left.length ? `Fill in ${left.slice(0, 3).map(b => { const t = label(b); return t[0].toLowerCase() + t.slice(1).replace(/^(rice|onfirm): /, "$1 "); }).join("; ")}${left.length > 3 ? `; and ${left.length - 3} more` : ""}. Then approve the reply.` : "Read the draft, then approve it.";
+}
+function drawLog() {
+  const d = current, asked = w.chat.filter(t => t.before).length;
+  $("log").replaceChildren(...[`Read ${many(d.conversation.length, "email")}`, d.fact_count ? `Noted ${many(d.fact_count, "deal detail")}, each backed by words from an email` : "Found no product, price or terms", `Wrote a reply (${when(d.written_at)})`, d.warnings.length ? `Found ${many(d.warnings.length, "number")} that no email contains` : "Checked every number in its reply against the emails", ...(asked ? [`Changed the reply ${asked === 1 ? "once" : asked + " times"} when you asked`] : [])].map(t => { const li = el("li", t); li.prepend(icon("check")); return li; }));
 }
 
-function drawActions() {
-  const left = blanksLeft(), locked = left > 0 || editing || !finalText().trim();
-  $("copy").disabled = $("sent").disabled = locked;
-  $("edit").textContent = editing ? "Done editing" : "Edit text";
-  $("message").textContent = editing ? "Finish editing to copy the reply."
-    : left ? `Fill in ${left} blank${left > 1 ? "s" : ""}, or remove the line, to copy the reply.`
-    : copied ? "Copied. Paste it into your mailbox, send it, then mark it as sent." : "";
+function sides(box) {
+  const s = [["said by them", box.customer], ["said by you", box.company]].filter(x => x[1]);
+  return s.length === 2 && JSON.stringify(s[0][1]) === JSON.stringify(s[1][1]) ? [["said by both", s[0][1]]] : s;
 }
-
-function open(draft) {
-  current = draft;
-  const saved = recall();
-  text = saved?.text ?? draft.draft; values = saved?.values ?? {}; editing = copied = false;
-  $("empty").hidden = true; $("detail").hidden = false; $("raw").hidden = true; $("reply").hidden = false;
-  $("subject").textContent = draft.subject || "(no subject)";
-  $("contact").textContent = `${draft.contact} · waiting since ${when(draft.waiting_since)}`;
-  $("urgent").textContent = draft.urgency === "high" ? draft.urgency_reason || "Urgent" : "";
-  $("wants").textContent = draft.customer_wants;
-  const checks = [...draft.warnings, ...draft.points_to_check];
-  $("check-card").hidden = !checks.length; $("checks").replaceChildren(...checks.map(c => el("li", c)));
-  $("missing-card").hidden = !draft.missing_information.length; $("missing").replaceChildren(...draft.missing_information.map(m => el("li", m)));
-  $("conversation").replaceChildren(...[...draft.conversation].reverse().map((m, i) => {
-    const box = el("details"); box.open = i === 0;
-    box.append(el("summary", `${m.direction === "outbound" ? "You" : m.sender} · ${when(m.received_at)}`), el("div", m.body, "body"));
-    return box;
-  }));
-  drawList(); drawReply(); drawActions(); scrollTo(0, 0);
-}
-
-function drawList() {
-  $("count").textContent = drafts.length ? `${drafts.length} repl${drafts.length === 1 ? "y" : "ies"} to approve` : "Replies to approve";
-  const groups = [["Buyers", d => d.contact_type === "buyer"], ["Suppliers", d => d.contact_type === "supplier"], ["Other", d => !["buyer", "supplier"].includes(d.contact_type)]];
-  $("list").replaceChildren(...groups.flatMap(([name, test]) => {
-    const items = drafts.filter(test);
-    return items.length ? [el("h2", `${name} (${items.length})`), ...items.map(d => {
-      const b = el("button");
-      b.setAttribute("aria-current", current?.id === d.id);
-      b.append(el("b", d.contact), el("span", d.subject || "(no subject)", "soft"));
-      b.append(d.urgency === "high" ? el("span", d.urgency_reason || "Urgent", "urgent") : el("span", `Since ${when(d.waiting_since)}`, "soft"));
-      b.onclick = () => open(d);
-      return b;
-    })] : [];
+function pressable(node, i) { node.dataset.box = i; node.setAttribute("aria-pressed", "false"); node.onclick = () => pick(picked === i ? null : i); }
+function drawDeal() {
+  const rows = [], add = (name, text, i) => { const li = el("li"), n = el(i == null ? "span" : "button"); n.append(el("b", name + ": "), text); if (i != null) pressable(n, i); li.append(n); rows.push(li); };
+  current.deal_note.forEach((box, i) => { const s = sides(box); if (box.customer || box.differs) add(box.name, s.map(([who, x]) => x.values.join(", ") + (x.more ? ` and ${x.more} more` : "") + (s.length > 1 || who === "said by you" ? ` (${who.replace("said by ", "")})` : "")).join("; "), i); });
+  add("Intent", current.customer_wants); $("facts").replaceChildren(...rows);
+  $("slip").replaceChildren(...current.deal_note.map((box, i) => {
+    const s = sides(box), n = el(s.length ? "button" : "div", null, "box"); if (box.differs) n.classList.add("differs");
+    n.append(el("span", box.differs ? `${box.name} don't match` : box.name, "name")); if (!s.length) n.append(el("span", "Not stated", "soft")); else pressable(n, i);
+    for (const [who, x] of s) { x.values.forEach(v => n.append(el("span", v, "value"))); n.append(el("span", `${x.more ? `and ${x.more} more, ` : ""}${who}`, "by")); }
+    return n;
   }));
 }
-
-async function load() {
-  const id = current?.id;
-  drafts = await call("/api/drafts");
-  const same = drafts.find(d => d.id === id);
-  if (same) { current = same; drawList(); return; }
-  if (drafts.length) return open(drafts[0]);
-  current = null; drawList();
-  $("detail").hidden = true; $("empty").hidden = false;
-  $("empty-text").textContent = "Nobody is waiting for a reply.";
+/* Show where a detail comes from: ring its words in the emails. */
+function pick(i) {
+  picked = i; document.querySelectorAll("[data-box]").forEach(b => b.setAttribute("aria-pressed", i != null && +b.dataset.box === i));
+  document.querySelectorAll("mark").forEach(m => m.classList.toggle("hit", i != null && m.dataset.boxes.split(",").includes(String(i))));
+  const hits = [...document.querySelectorAll("mark.hit")]; if (!hits.length) return;
+  const seen = hits.filter(h => !h.closest("details")); if (!seen.length) $("older").open = true;
+  (seen[0] || hits[0]).scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+}
+/* Find each quote in the email the way the server did: spaces and typing variants don't matter. */
+function find(body, quote) {
+  const pattern = quote.trim().split(/\s+/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['\u2018\u2019]/g, "['\u2018\u2019]").replace(/["\u201c\u201d]/g, "[\"\u201c\u201d]").replace(/[-\u2013\u2014]/g, "[-\u2013\u2014]").replace(/:/g, "\\s*:\\s*")).join("\\s*");
+  try { const m = pattern && new RegExp(pattern, "i").exec(body); return m && m[0] ? [m.index, m.index + m[0].length] : null; } catch { return null; }
+}
+function annotate(message) {
+  const spots = [], merged = []; let n = 0, from = 0;
+  current.deal_note.forEach((box, i) => box.sources.forEach(s => { if (s.email_id !== message.email_id) return; const at = find(message.body, s.quote); if (at) spots.push({ from: at[0], to: at[1], boxes: new Set([i]) }); }));
+  spots.sort((a, b) => a.from - b.from || a.to - b.to);
+  for (const s of spots) { const last = merged[merged.length - 1]; if (last && s.from < last.to) { last.to = Math.max(last.to, s.to); s.boxes.forEach(b => last.boxes.add(b)); } else merged.push(s); }
+  const body = el("div", null, "body");
+  for (const s of merged) {
+    const names = [...s.boxes].map(b => current.deal_note[b].name), m = el("mark", message.body.slice(s.from, s.to)); m.dataset.boxes = [...s.boxes].join(","); m.title = "Noted by the assistant: " + names.join(", "); m.style.setProperty("--n", Math.min(n++, 12));
+    body.append(message.body.slice(from, s.from), m, el("span", names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(", "), "tag")); from = s.to;
+  }
+  body.append(message.body.slice(from)); return body;
+}
+function mail(m, body) { const box = el("div", null, `mail${m.direction === "outbound" ? " ours" : ""}`), head = el("div", null, "mail-head"); head.append(el("b", m.direction === "outbound" ? "You" : nameOf(m.sender)), el("span", when(m.received_at), "soft small")); box.append(head, body); return box; }
+function drawTalk() {
+  const all = [...current.conversation].reverse(), older = all.slice(1), latest = mail(all[0], annotate(all[0])); latest.classList.add("reading");
+  $("latest").replaceChildren(latest); $("older").hidden = !older.length; $("older").open = false; $("older-title").textContent = `Previous messages (${older.length})`; $("older-list").replaceChildren(...older.map(m => mail(m, annotate(m)))); $("talk-scroll").scrollTop = 0;
 }
 
-async function finish(path, body) {
-  $("copy").disabled = $("sent").disabled = $("dismiss").disabled = true;
-  try { await post(`/api/drafts/${current.id}/${path}`, body); forget(); await load(); }
-  catch (error) { drawActions(); $("message").textContent = error.message; }
-  finally { $("dismiss").disabled = false; }
+/* Chat: the assistant answers, or changes the reply. Every change can be undone. */
+function drawChat() {
+  const last = w.chat.findLastIndex(t => t.before);
+  $("thread").replaceChildren(...w.chat.map((t, i) => {
+    const b = el("div", t.text, `say ${t.role}${t.failed ? " bad" : ""}`); (t.warnings || []).forEach(x => b.append(el("p", x)));
+    if (t.undone) b.append(el("span", "Undone", "small soft"));
+    else if (i === last) { const u = el("button", "Undo this change", "link"); u.onclick = () => { const before = t.before; delete t.before; t.undone = true; setText(before.text, before.values); drawChat(); drawLog(); }; u.disabled = w.waiting; b.append(u); }
+    return b;
+  }), ...(w.waiting ? [el("div", "Working on it", "say wait")] : []));
+  $("thread").hidden = !chatOpen; $("chat-toggle").hidden = !w.chat.length; $("chat-toggle").textContent = chatOpen ? "Hide chat" : `Show chat (${w.chat.length})`; $("chat-toggle").setAttribute("aria-expanded", chatOpen);
+  $("thread").scrollTop = 1e6; $("ask-go").disabled = w.waiting;
+  $("chips").hidden = w.chat.length > 0 || w.waiting || tab !== "draft";
+  $("chips").replaceChildren(...["Make it shorter", "Make it warmer", "What should I check first?"].map(t => { const b = el("button", t); b.type = "button"; b.onclick = () => ask(t); return b; }));
 }
-
-$("copy").onclick = async () => {
-  try { await navigator.clipboard.writeText(finalText()); copied = true; drawActions(); }
-  catch { $("message").textContent = "Your browser blocked copying. Use Edit text and copy it by hand."; }
-};
-$("sent").onclick = () => finish("sent", { text: finalText() });
-$("dismiss").onclick = () => finish("dismiss", { dismiss: true });
-$("edit").onclick = () => {
-  if (editing) { text = $("raw").value; values = {}; copied = false; remember(); drawReply(); }
-  else { $("raw").value = finalText(); }
-  editing = !editing;
-  $("raw").hidden = !editing; $("reply").hidden = editing;
-  if (!editing) document.querySelectorAll(".blank").forEach(fit);
-  drawActions();
-};
-$("sync").onclick = async () => {
-  $("sync").disabled = true; $("sync-status").textContent = "Checking, this can take a minute…";
+async function ask(message) {
+  message = message.trim(); if (!message || w.waiting) return;
+  if (editing) stopEditing();
+  const mine = w, sent = finalText(mine), history = mine.chat.filter(t => !t.failed).slice(-12).map(t => ({ role: t.role === "person" ? "person" : "assistant", text: t.text.slice(0, 4000) }));
+  mine.chat.push({ role: "person", text: message }); mine.waiting = chatOpen = true; $("question").value = ""; growQuestion(); drawChat(); drawReply(); drawActions();
   try {
-    const results = Object.values(await call("/sync/run", { method: "POST" }));
-    const saved = results.reduce((sum, r) => sum + (r.saved || 0), 0);
-    $("sync-status").textContent = results.some(r => r.error) ? "Could not reach the mailbox." : saved ? `${saved} new email${saved > 1 ? "s" : ""}` : "No new emails";
-    await load();
-  } catch (error) { $("sync-status").textContent = error.message; }
-  finally { $("sync").disabled = false; }
+    const r = await post(`/api/drafts/${mine.id}/chat`, { message, reply: sent, history }), turn = { role: "assistant", text: r.answer, warnings: r.warnings };
+    if (r.reply) {
+      turn.before = { text: mine.text, values: { ...mine.values } }; const old = new Set(sent.split("\n")), marked = new Set(); r.reply.split("\n").forEach((l, i) => { if (l.trim() && !old.has(l)) marked.add(i); });
+      mine.text = r.reply; mine.values = {}; if (mine === w) { changed = marked; copied = false; }
+    }
+    mine.chat.push(turn); mine.waiting = false;
+    if (mine === w) { if (r.reply) { show("draft"); $("reply").querySelector(".changed")?.scrollIntoView({ block: "nearest" }); } }
+  } catch (error) { mine.waiting = false; mine.chat.push({ role: "assistant", text: error.message, failed: true }); }
+  remember(mine); if (mine === w) { drawReply(); drawActions(); drawChat(); drawLog(); findPrices(); }
+}
+function growQuestion() { const q = $("question"); q.style.height = "auto"; q.style.height = q.scrollHeight + "px"; }
+$("question").oninput = growQuestion; $("ask").onsubmit = e => { e.preventDefault(); ask($("question").value); };
+$("question").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($("question").value); } };
+
+const TABS = ["summary", "draft", "context"];
+function show(name) { tab = name; for (const t of TABS) { $("tab-" + t).setAttribute("aria-selected", t === name); $("tab-" + t).tabIndex = t === name ? 0 : -1; $(t).hidden = t !== name; } $("ai-scroll").scrollTop = 0; drawActions(); drawChat(); if (name === "draft") fitAll(); }
+TABS.forEach(t => $("tab-" + t).onclick = () => { chatOpen = false; show(t); });
+$("chat-toggle").onclick = () => { chatOpen = !chatOpen; drawChat(); };
+document.querySelector(".tabs").onkeydown = e => { const step = { ArrowLeft: 2, ArrowRight: 1 }[e.key]; if (step) { show(TABS[(TABS.indexOf(tab) + step) % 3]); $("tab-" + tab).focus(); } };
+
+function open(d, view) {
+  current = d; w = workOn(d); picked = null; editing = copied = false; changed = new Set(); chatOpen = false;
+  $("calm").hidden = true; $("talk-panel").hidden = $("ai").hidden = false; $("question").value = ""; growQuestion(); $("raw").hidden = true; $("reply").hidden = false; if (view) $("desk").classList.add("viewing");
+  $("subject").textContent = d.subject || "No subject"; $("face").replaceChildren(face(d.contact)); $("name").textContent = nameOf(d.contact); $("address").textContent = `<${d.contact}>`; $("to").textContent = d.recipient ? `to ${d.recipient}` : ""; $("star").setAttribute("aria-pressed", !!stars[d.id]);
+  $("urgent").hidden = d.urgency !== "high"; $("urgent").textContent = `Answer today${d.urgency_reason ? ": " + d.urgency_reason[0].toLowerCase() + d.urgency_reason.slice(1) : ""}.`.replace("..", ".");
+  const risks = [...d.warnings.map(t => [t, "bad"]), ...d.points_to_check.map(t => [t, ""])]; $("risk-part").hidden = $("recall").hidden = !risks.length; $("risks").replaceChildren(...risks.map(([t, c]) => el("li", t, c))); $("recall").textContent = `${many(risks.length, "thing")} to check before you send`;
+  $("ask-part").hidden = !d.missing_information.length; $("asks").replaceChildren(...d.missing_information.map(m => el("li", m)));
+  drawQueue(); drawDeal(); drawTalk(); drawReply(); drawChat(); drawLog(); show("summary"); findPrices(); if (view) scrollTo(0, 0);
+}
+const PEOPLE = { all: "Everyone", buyer: "Buyers", supplier: "Suppliers", other: "Other contacts", starred: "Starred" };
+const fits = d => people === "all" || (people === "starred" ? stars[d.id] : (["buyer", "supplier"].includes(d.contact_type) ? d.contact_type : "other") === people);
+function drawQueue() {
+  const pool = drafts.filter(fits), place = $("queue").scrollTop, focused = document.activeElement?.dataset?.id;
+  if (filter !== "all" && !pool.some(d => d.urgency === filter)) filter = "all";
+  const list = pool.filter(d => filter === "all" || d.urgency === filter);
+  $("in-title").textContent = `${people === "all" ? "Needs Review" : PEOPLE[people]} (${pool.length})`; $("filter").classList.toggle("on", people !== "all");
+  $("filters").replaceChildren(...["all", "high", "normal", "low"].map(k => { const n = k === "all" ? pool.length : pool.filter(d => d.urgency === k).length, b = el("button", `${k === "all" ? "All" : LEVEL[k]} (${n})`); b.setAttribute("aria-pressed", filter === k); b.disabled = !n && k !== "all"; b.onclick = () => { filter = k; drawQueue(); $("filters").querySelector("[aria-pressed=true]").focus(); }; return b; }));
+  $("queue").replaceChildren(...list.map(d => {
+    const b = el("button", null, "ticket"), info = el("span"), top = el("span", null, "top"), low = el("span", null, "low3"); b.dataset.id = d.id; b.setAttribute("aria-current", current?.id === d.id);
+    top.append(el("b", nameOf(d.contact)), el("span", when(d.waiting_since, true))); low.append(badge(d.urgency)); if (stars[d.id]) low.append(icon("star-i")); info.append(top, el("span", d.subject || d.customer_wants, "sub"), low); b.append(face(d.contact), info); b.onclick = () => open(d, true); return b;
+  }));
+  $("queue").scrollTop = place; if (focused) $("queue").querySelector(`[data-id="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+function drawStatus() {
+  const s = status, k = s.work || {}, failed = s.without_draft > 0 && !s.writing && s.problem;
+  $("app-name").textContent = s.app_name; $("company").textContent = s.company_name; $("company-card").hidden = !s.company_name; $("me").textContent = (s.company_name || s.app_name || "?")[0].toUpperCase(); document.title = `${drafts.length ? `(${drafts.length}) ` : ""}${s.app_name}`;
+  $("badge").hidden = !drafts.length; $("badge").textContent = $("s-wait").textContent = drafts.length; $("s-emails").textContent = k.emails; $("s-talks").textContent = k.conversations; $("s-sent").textContent = k.sent;
+  for (const [id, n] of [["w-emails", k.emails_this_week], ["w-talks", k.conversations_this_week]]) { $(id).hidden = !n; $(id).textContent = `+${n} this week`; }
+  const ago = s.last_check ? Math.max(0, Math.round((Date.now() - date(s.last_check)) / 6e4)) : null, ok = s.connected && !s.mailbox_failed;
+  $("sync").classList.toggle("on", !!(s.checking || s.writing)); $("sync-text").textContent = s.writing && s.without_draft ? `Writing ${many(s.without_draft, "reply", "replies")}` : s.checking ? "Checking the mailbox" : ago == null ? "Not synced yet" : `Last sync: ${ago < 1 ? "just now" : ago < 60 ? `${ago} min ago` : when(s.last_check)}`;
+  $("account-ok").setAttribute("class", `i ok${ok ? "" : " bad"}`); $("account-ok").setAttribute("aria-label", ok ? "Connected" : "Not connected"); $("account-ok").firstElementChild.setAttribute("href", ok ? "#check" : "#bolt"); $("account").title = ok ? "The mailbox is connected" : s.connected ? "The last check of the mailbox failed" : "No mailbox is connected";
+  $("notice").hidden = !failed; $("no-notice").hidden = !!failed; $("notice").textContent = failed ? `${many(s.without_draft, "conversation")} waiting without a reply, because writing it failed. ${s.problem}` : ""; $("bell-dot").hidden = !drafts.some(d => d.urgency === "high") && !failed && ok;
+}
+async function load() {
+  const id = current?.id; [drafts, status] = await Promise.all([call("/api/drafts"), call("/api/status")]); drafts.forEach(d => d.deal_note.forEach(b => { if (b.name === "Goods") b.name = "Products"; })); drawStatus();
+  const same = drafts.find(d => d.id === id); if (same) { current = same; drawQueue(); return; }
+  if (drafts.length) return open(drafts.find(fits) || drafts[0]);
+  current = null; drawQueue(); $("desk").classList.remove("viewing"); $("talk-panel").hidden = $("ai").hidden = true; $("calm").hidden = false;
+  $("calm-title").textContent = status.without_draft ? "Replies are on their way" : "Nobody is waiting for you"; $("calm-text").textContent = status.without_draft ? `${many(status.without_draft, "conversation")} still need${status.without_draft === 1 ? "s" : ""} a draft. They appear here one by one.` : "New emails are picked up automatically, and their replies will appear here.";
+}
+function row(address, subject, line, extra) { const li = el("li"), info = el("div"); info.append(el("b", nameOf(address)), el("p", subject || "No subject"), el("p", line, "soft small")); li.append(face(address), info, extra); return li; }
+async function drawTalks() {
+  const list = await call("/api/conversations");
+  $("talks").replaceChildren(...(list.length ? list.map(c => { const li = row(c.contact, c.subject, `${many(c.conversation.length, "email")}, last one ${c.we_wrote_last ? "from you" : "from them"}`, el("span", when(c.last_at, true), "soft")), box = el("details"); box.append(el("summary", "Read the emails"), ...c.conversation.map(m => mail(m, el("div", m.body, "body")))); li.append(box); return li; }) : [el("p", "No business conversations yet.", "soft")]));
+}
+async function drawPast() {
+  const list = await call("/api/handled"), sent = list.filter(d => d.status === "sent"), kept = sent.filter(d => d.as_written).length;
+  $("score").textContent = sent.length ? `You sent ${kept} of ${many(sent.length, "reply", "replies")} the way the assistant first wrote ${sent.length === 1 ? "it" : "them"}, apart from the blanks.` : "Waiting, sent and skipped replies.";
+  const review = drafts.map(d => { const b = el("button", "Review"); b.onclick = () => { go("desk"); open(d, true); }; return row(d.contact, d.subject, "Waiting for your approval", b); });
+  $("past").replaceChildren(...review, ...list.map(d => {
+    const put = el("button", "Put back"); put.onclick = async () => { put.disabled = true; try { await post(`/api/drafts/${d.id}/reopen`, { reopen: true }); await load(); await drawPast(); toast("Back on the Review Desk."); } catch (e) { toast(e.message); } };
+    const li = row(d.contact, d.subject, `${d.status === "sent" ? (d.as_written ? "Sent as written" : "Sent after changes") : "Skipped"}, ${when(d.handled_at)}`, put); if (d.final_reply) { const box = el("details"); box.append(el("summary", "Read the reply"), el("pre", d.final_reply)); li.append(box); } return li;
+  }));
+}
+function go(page) {
+  for (const p of ["desk", "conversations", "drafts", "prices"]) { $(p + "-page").hidden = p !== page; const b = document.querySelector(`[data-page=${p}]`); p === page ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); }
+  scrollTo(0, 0); if (page === "desk") { fitAll(); if (w) { matches = {}; findPrices(); } } else (page === "drafts" ? drawPast() : page === "prices" ? loadPrices() : drawTalks()).catch(e => toast(e.message));
+}
+/* The price list page */
+async function loadPrices() { prices = await call("/api/prices"); drawPrices(); }
+function oddities() { const seen = {}; prices.forEach(p => seen[p.name.toLowerCase()] = (seen[p.name.toLowerCase()] || 0) + 1); return p => !p.prices.unit ? "No price" : seen[p.name.toLowerCase()] > 1 ? "Listed twice" : !p.prices.pallet ? "No pallet size" : ""; }
+function drawPrices() {
+  const odd = oddities(), count = prices.filter(odd).length, words = $("price-search").value.toLowerCase().split(/\s+/).filter(Boolean); if (!count) oddOnly = false;
+  $("price-odd").hidden = !count; $("price-odd").textContent = `${count} to check`; $("price-odd").setAttribute("aria-pressed", oddOnly); $("price-info").textContent = prices.length ? `${many(prices.length, "product")}. Reference prices in EUR, net, EXW.` : "Reference prices in EUR, net, EXW.";
+  const shown = prices.filter(p => (!oddOnly || odd(p)) && words.every(x => `${p.category} ${p.name}`.toLowerCase().includes(x)));
+  $("price-table").hidden = !shown.length; $("no-prices").hidden = !!shown.length; $("no-prices").firstElementChild.textContent = prices.length ? "No product fits your search" : "No price list yet"; $("no-prices").lastElementChild.textContent = prices.length ? "Try fewer words." : "Upload an Excel file with the columns Category, Product, Units/case, Cases/pallet and Unit price.";
+  $("price-rows").replaceChildren(...shown.map(p => {
+    const tr = el("tr"), why = odd(p), name = el("td", p.name), cell = el("td", null, "n"), input = el("input"), box = el("td", p.prices.case || "", "n"), pallet = el("td", p.prices.pallet || "", "n"), date = el("td", when(p.updated_at, true), "soft"); if (why) { tr.className = "odd"; name.append(el("br"), el("span", why, "small soft")); }
+    input.value = p.prices.unit || ""; input.placeholder = "On request"; input.inputMode = "decimal"; input.setAttribute("aria-label", `Unit price of ${p.name}`); cell.append(input);
+    input.onkeydown = e => { if (e.key === "Enter") input.blur(); };
+    input.onchange = async () => { const typed = input.value.trim().replace(",", "."), value = typed === "" ? null : Number(typed); try { if (value !== null && !(value > 0)) throw new Error("Type a price such as 1.50, or leave it empty for on request."); Object.assign(p, await call(`/api/prices/${p.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unit_price: value }) })); box.textContent = p.prices.case || ""; pallet.textContent = p.prices.pallet || ""; date.textContent = when(p.updated_at, true); toast(`${p.name} saved.`); } catch (e) { toast(e.message); } input.value = p.prices.unit || ""; };
+    tr.append(el("td", p.category, "soft"), name, el("td", p.units_per_case ?? p.case_text, "n"), el("td", p.cases_per_pallet ?? "", "n"), cell, box, pallet, date); return tr;
+  }));
+}
+$("price-search").oninput = drawPrices; $("price-odd").onclick = () => { oddOnly = !oddOnly; drawPrices(); };
+$("upload").onclick = () => prices?.length ? menu($("upload"), ["The new file replaces the whole list, with the prices you changed here.", { name: "Choose the file", run: () => $("price-file").click() }]) : $("price-file").click();
+$("price-file").onchange = async () => { const file = $("price-file").files[0]; if (!file) return; $("upload").disabled = true; try { const r = await call("/api/prices", { method: "PUT", headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file }); await loadPrices(); toast(`${many(r.loaded, "product")} loaded.`); } catch (e) { toast(e.message); } finally { $("upload").disabled = false; $("price-file").value = ""; } };
+document.querySelectorAll("[data-page]").forEach(b => b.onclick = () => go(b.dataset.page)); go("desk");
+
+/* One small menu, used by the bell, the filter and the two "more" buttons. */
+function menu(anchor, items) {
+  if (!$("menu").hidden && $("menu").anchor === anchor) return closeMenu();
+  $("menu").anchor = anchor; $("menu").replaceChildren(...items.map(i => { if (typeof i === "string") return el("p", i, "soft"); const b = el("button", i.name); b.setAttribute("role", i.on == null ? "menuitem" : "menuitemradio"); if (i.on != null) b.setAttribute("aria-checked", i.on); b.disabled = !!i.off; b.onclick = () => { closeMenu(); i.run(); }; return b; }));
+  $("menu").hidden = false; const a = anchor.getBoundingClientRect(), m = $("menu").getBoundingClientRect(); $("menu").style.left = Math.max(8, Math.min(a.right - m.width, innerWidth - m.width - 8)) + "px"; $("menu").style.top = (a.bottom + m.height + 12 > innerHeight ? Math.max(8, a.top - m.height - 6) : a.bottom + 6) + "px"; $("menu").querySelector("button:not(:disabled)")?.focus();
+}
+function closeMenu() { if ($("menu").hidden) return; const inside = $("menu").contains(document.activeElement); $("menu").hidden = true; if (inside) $("menu").anchor.focus(); }
+document.addEventListener("pointerdown", e => { if (!$("menu").contains(e.target) && !$("menu").anchor?.contains(e.target)) closeMenu(); }); document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+$("filter").onclick = () => menu($("filter"), Object.keys(PEOPLE).map(k => ({ name: PEOPLE[k], on: people === k, run: () => { people = k; filter = "all"; drawQueue(); } })));
+$("bell").onclick = () => { const hot = drafts.filter(d => d.urgency === "high"), s = status; menu($("bell"), [...(s.connected === false ? ["No mailbox is connected."] : s.mailbox_failed ? ["The last check of the mailbox failed."] : []), ...hot.map(d => ({ name: `${nameOf(d.contact)}: ${d.urgency_reason || "answer today"}`, run: () => { go("desk"); open(d, true); } })), ...(hot.length ? [] : ["Nothing urgent."])]); };
+$("star").onclick = () => { stars[current.id] ? delete stars[current.id] : stars[current.id] = 1; try { localStorage.setItem("stars", JSON.stringify(stars)); } catch {} $("star").setAttribute("aria-pressed", !!stars[current.id]); drawQueue(); };
+const skip = { name: "Skip, no reply needed", run: () => finish("dismiss", { dismiss: true }, "Skipped. Nothing was sent.") };
+$("mail-more").onclick = () => menu($("mail-more"), [{ name: "Copy the email address", run: () => navigator.clipboard.writeText(current.contact).then(() => toast("Address copied."), () => toast("The browser blocked copying.")) }, skip]);
+$("more").onclick = () => menu($("more"), [{ name: "Mark as sent", off: editing || blanks().left.length > 0, run: markSent }, skip, { name: "Go back to the first draft", off: w.text === current.draft && !Object.keys(w.values).length, run: () => { if (editing) stopEditing(); w.chat.forEach(t => delete t.before); setText(current.draft); drawChat(); show("draft"); } }]);
+
+function toast(message, id) {
+  clearTimeout(toastTimer); $("toast-text").textContent = message; $("undo").hidden = !id; $("toast").hidden = false;
+  $("undo").onclick = async () => { $("toast").hidden = true; try { await post(`/api/drafts/${id}/reopen`, { reopen: true }); await load(); const d = drafts.find(x => x.id === id); if (d) open(d, true); } catch (e) { toast(e.message); } };
+  toastTimer = setTimeout(() => $("toast").hidden = true, 9000);
+}
+async function finish(path, body, message) {
+  const id = current.id; busy = true; drawActions();
+  try { await post(`/api/drafts/${id}/${path}`, body); busy = false; $("desk").classList.remove("viewing"); await load(); toast(message, id); } catch (error) { busy = false; if (current) drawActions(error.message); }
+}
+const markSent = () => finish("sent", { text: finalText() }, "Marked as sent.");
+$("approve").onclick = async () => {
+  const { left } = blanks(); if (left.length) { show("draft"); drawActions(`Fill in ${many(left.length, "blank")} first, or remove those lines.`); [...document.querySelectorAll(".blank")].find(b => !b.value.trim())?.focus(); return; }
+  if (copied) return markSent();
+  try { await navigator.clipboard.writeText(finalText()); copied = true; drawActions(); } catch { drawActions("The browser blocked copying. Press Edit Text and copy it by hand."); }
 };
-addEventListener("resize", () => document.querySelectorAll(".blank").forEach(fit));
-load().catch(error => { $("empty-text").textContent = error.message; });
+function stopEditing() { editing = false; $("raw").hidden = true; $("reply").hidden = false; if ($("raw").value !== finalText()) setText($("raw").value); else { drawReply(); drawActions(); } }
+$("main").onclick = () => { if (tab !== "draft") return show("draft"); if (editing) return stopEditing(); editing = true; $("raw").value = finalText(); $("raw").hidden = false; $("reply").hidden = true; $("raw").focus(); drawActions(); drawFill(); };
+$("recall").onclick = () => { chatOpen = false; show("context"); }; $("back").onclick = () => { $("desk").classList.remove("viewing"); scrollTo(0, 0); };
+$("sync").onclick = async () => {
+  $("sync").disabled = true; status.checking = true; drawStatus();
+  try { const r = Object.values(await call("/sync/run", { method: "POST" })), saved = r.reduce((sum, x) => sum + (x.saved || 0), 0); await load(); toast(!r.length ? "No mailbox is connected." : r.some(x => x.error) ? "The mailbox couldn't be reached. Try again in a few minutes." : saved ? `${many(saved, "new email")} found.` : "No new emails."); }
+  catch (error) { toast(error.message); load().catch(() => {}); } finally { $("sync").disabled = false; }
+};
+let width = innerWidth; addEventListener("resize", () => { closeMenu(); if (innerWidth !== width) { width = innerWidth; fitAll(); } }); document.fonts?.ready.then(fitAll);
+/* New drafts appear on their own. The reply you have open is left alone. */
+setInterval(() => { if (!editing && !busy && !document.hidden && !w?.waiting) load().catch(() => {}); }, 15000);
+load().catch(error => { $("calm-title").textContent = "The desk couldn't open"; $("calm-text").textContent = error.message; });
 </script>
 </body>
 </html>

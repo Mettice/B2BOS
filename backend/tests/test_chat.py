@@ -1,0 +1,126 @@
+"""Chat tests with invented emails. Claude is replaced by a fixed answer.
+
+Run from backend/:  python -m pytest tests/test_chat.py
+"""
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.api import inbox
+from app.schemas.chat import AssistantAnswer
+from app.services import chat_service
+from tests.test_inbox import client  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def price_list(monkeypatch):
+    monkeypatch.setattr(chat_service, "list_prices", lambda: [{
+        "id": 1, "category": "Soap", "name": "Olive Soap 100g",
+        "units_per_case": 12, "case_text": "", "cases_per_pallet": 50,
+        "unit_price": 0.85, "updated_at": ""
+    }])
+
+
+CONVERSATION = [{
+    "direction": "inbound", "received_at": "2026-01-01", "subject": "Soap",
+    "body": "Price for 1,200 boxes of soap?"
+}]
+REPLY = "Hello, our price is [PRICE: soap]."
+
+
+def ask(monkeypatch, request, new_reply="", changed=True, history=()):
+    sent = {}
+
+    async def parse(**arguments):
+        sent.update(json.loads(arguments["messages"][0]["content"]))
+        return SimpleNamespace(
+            stop_reason="end_turn",
+            parsed_output=AssistantAnswer(
+                answer="Done.", reply_changed=changed, new_reply=new_reply
+            )
+        )
+
+    monkeypatch.setattr(
+        chat_service, "client",
+        SimpleNamespace(messages=SimpleNamespace(parse=parse))
+    )
+
+    result = asyncio.run(chat_service.ask_assistant(
+        CONVERSATION, REPLY, [], list(history), request
+    ))
+
+    return result, sent
+
+
+def test_a_price_the_person_gives_is_accepted(monkeypatch):
+    result, sent = ask(
+        monkeypatch, "The price is EUR 4.20", "Hello, our price is EUR 4.20."
+    )
+
+    assert result["reply"] == "Hello, our price is EUR 4.20."
+    assert result["warnings"] == []
+    assert sent["reply_now"] == REPLY
+
+
+def test_a_price_nobody_gave_is_flagged(monkeypatch):
+    result, _ = ask(
+        monkeypatch, "Make it shorter", "Our price is EUR 3.90.",
+        history=[{"role": "assistant", "text": "Maybe EUR 3.90?"}]
+    )
+
+    assert len(result["warnings"]) == 1 and "3.90" in result["warnings"][0]
+
+
+def test_a_question_leaves_the_reply_alone(monkeypatch):
+    result, _ = ask(monkeypatch, "How many boxes?", "Something", changed=False)
+
+    assert result["reply"] is None
+
+
+def test_the_page_can_chat_about_a_waiting_draft(client, monkeypatch):
+    async def answer(**arguments):
+        return {"answer": arguments["request"], "reply": None, "warnings": []}
+
+    monkeypatch.setattr(inbox, "ask_assistant", answer)
+    body = {"message": "Hi", "reply": "Hello"}
+
+    assert client.post(
+        "/api/drafts/2/chat", json=body
+    ).json()["answer"] == "Hi"
+    assert client.post("/api/drafts/99/chat", json=body).status_code == 409
+
+
+@pytest.mark.parametrize("message", ["", "x" * 2001])
+def test_empty_and_endless_messages_are_refused(client, message):
+    assert client.post(
+        "/api/drafts/2/chat", json={"message": message, "reply": ""}
+    ).status_code == 422
+
+
+def test_a_failure_explains_itself(client, monkeypatch):
+    async def fail(**_):
+        raise ValueError("No credit left")
+
+    monkeypatch.setattr(inbox, "ask_assistant", fail)
+    answer = client.post(
+        "/api/drafts/2/chat", json={"message": "Hi", "reply": ""}
+    )
+
+    assert answer.status_code == 502
+    assert "No credit left" in answer.json()["detail"]
+
+
+def test_the_assistant_gets_the_list_price_and_may_use_it(monkeypatch):
+    result, sent = ask(
+        monkeypatch, "Fill in the price of olive soap",
+        "Hello, our price is EUR 10.20 per case."
+    )
+
+    assert sent["price_list"][0]["eur_per_case"] == "10.20"
+    assert result["warnings"] == []
+
+
+def test_an_unrelated_product_is_not_sent(monkeypatch):
+    assert chat_service.find_prices("Hello", "Make it shorter") == []

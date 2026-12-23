@@ -1,19 +1,36 @@
 """The approval page and the data behind it."""
+import logging
 import re
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.core.config import settings
+from app.repositories.deal_fact_repository import get_facts_with_dates
 from app.repositories.draft_repository import (
+    count_work,
     finish_draft,
-    list_waiting_drafts
+    get_waiting_draft,
+    list_business_threads,
+    list_handled_drafts,
+    list_waiting_drafts,
+    reopen_draft
 )
+from app.services.chat_service import ask_assistant
 from app.services.conversation_service import load_conversation
+from app.services.deal_summary import build_deal_note
+from app.services.draft_service import explain_problem, get_status
+from app.services.sync_scheduler import get_sync_status
 
 
-PAGE = Path(__file__).parent.parent / "static" / "inbox.html"
+logger = logging.getLogger(__name__)
+
+STATIC = Path(__file__).parent.parent / "static"
+PAGE = STATIC / "inbox.html"
+FONTS = {file.name: file for file in (STATIC / "fonts").glob("*.woff2")}
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 BLANK = re.compile(r"\[[^\[\]]+\]")
 
@@ -50,9 +67,43 @@ class Dismissal(BaseModel):
     dismiss: bool
 
 
+class Reopening(BaseModel):
+    reopen: bool
+
+
+class ChatTurn(BaseModel):
+    role: Literal["person", "assistant"]
+    text: str = Field(max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    # The reply as it is on the page, with the blanks already filled in.
+    reply: str = Field(max_length=20000)
+    history: list[ChatTurn] = Field(default=[], max_length=12)
+
+
+def _messages_for_page(conversation: list[dict]) -> list[dict]:
+    return [
+        {
+            key: message[key] for key in
+            ("email_id", "direction", "sender", "received_at", "body")
+        }
+        for message in conversation
+    ]
+
+
 @router.get("/inbox")
 def inbox_page():
     return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/inbox/fonts/{name}")
+def font(name: str):
+    if name not in FONTS:
+        raise HTTPException(status_code=404)
+
+    return FileResponse(FONTS[name], media_type="font/woff2")
 
 
 @router.get("/api/drafts")
@@ -62,10 +113,12 @@ def get_drafts() -> list[dict]:
     for draft in list_waiting_drafts():
         conversation = load_conversation(draft.account_id, draft.thread_id)
         latest = conversation[-1]
+        facts = get_facts_with_dates(draft.account_id, draft.thread_id)
 
         result.append({
             "id": draft.id,
             "contact": latest["sender"],
+            "recipient": latest["recipient"],
             "subject": latest["subject"],
             "waiting_since": latest["received_at"],
             "contact_type": draft.contact_type,
@@ -76,15 +129,10 @@ def get_drafts() -> list[dict]:
             "points_to_check": draft.points_to_check,
             "warnings": draft.warnings,
             "draft": draft.draft,
-            "conversation": [
-                {
-                    "direction": message["direction"],
-                    "sender": message["sender"],
-                    "received_at": message["received_at"],
-                    "body": message["body"]
-                }
-                for message in conversation
-            ]
+            "written_at": str(draft.created_at),
+            "fact_count": len(facts),
+            "deal_note": build_deal_note(facts),
+            "conversation": _messages_for_page(conversation)
         })
 
     return sorted(result, key=lambda item: (
@@ -92,6 +140,112 @@ def get_drafts() -> list[dict]:
         URGENCY_ORDER.get(item["urgency"], 1),
         item["waiting_since"]
     ))
+
+
+@router.get("/api/conversations")
+def get_conversations() -> list[dict]:
+    """Every business conversation, the most recent first."""
+    result = []
+
+    for account_id, thread_id in list_business_threads():
+        conversation = load_conversation(account_id, thread_id)
+
+        if not conversation:
+            continue
+
+        latest = conversation[-1]
+        other_side = next(
+            (m["sender"] for m in conversation if m["direction"] == "inbound"),
+            latest["recipient"] or latest["sender"]
+        )
+
+        result.append({
+            "contact": other_side,
+            "subject": latest["subject"],
+            "last_at": latest["received_at"],
+            "we_wrote_last": latest["direction"] == "outbound",
+            "conversation": _messages_for_page(conversation)
+        })
+
+    return sorted(result, key=lambda item: item["last_at"], reverse=True)
+
+
+@router.get("/api/status")
+def status() -> dict:
+    return {
+        **get_status(),
+        **get_sync_status(),
+        "app_name": settings.APP_NAME,
+        "company_name": settings.COMPANY_NAME,
+        "work": count_work()
+    }
+
+
+def used_as_written(draft: str, final_reply: str) -> bool:
+    """True when the person only filled in the blanks."""
+    parts = [re.escape(part) for part in BLANK.split(draft.strip())]
+
+    return re.fullmatch(
+        ".+?".join(parts), final_reply.strip(), re.DOTALL
+    ) is not None
+
+
+@router.get("/api/handled")
+def get_handled() -> list[dict]:
+    result = []
+
+    for draft in list_handled_drafts():
+        conversation = load_conversation(draft.account_id, draft.thread_id)
+        question = next(
+            (
+                message for message in conversation
+                if message["message_id"] == draft.answers_message_id
+            ),
+            conversation[-1]
+        )
+
+        result.append({
+            "id": draft.id,
+            "contact": question["sender"],
+            "subject": question["subject"],
+            "status": draft.status,
+            "handled_at": str(draft.handled_at),
+            "final_reply": draft.final_reply,
+            "as_written": bool(draft.final_reply) and used_as_written(
+                draft.draft, draft.final_reply
+            )
+        })
+
+    return result
+
+
+@router.post("/api/drafts/{draft_id}/chat")
+async def chat(draft_id: int, body: ChatRequest) -> dict:
+    """Answer a question or change the reply. The page keeps the result."""
+    draft = get_waiting_draft(draft_id)
+
+    if draft is None:
+        raise HTTPException(
+            status_code=409,
+            detail="This draft changed. Reload to see the latest version."
+        )
+
+    try:
+        return await ask_assistant(
+            conversation=load_conversation(draft.account_id, draft.thread_id),
+            reply=body.reply,
+            noticed=[*draft.warnings, *draft.points_to_check],
+            history=[turn.model_dump() for turn in body.history],
+            request=body.message
+        )
+
+    except Exception as exc:
+        problem = explain_problem(exc)
+        logger.error("Chat failed for draft %s: %s", draft_id, problem)
+        raise HTTPException(
+            status_code=502,
+            detail=f"The assistant couldn't answer. {problem}"
+        )
 
 
 @router.post("/api/drafts/{draft_id}/sent")
@@ -115,6 +269,16 @@ def dismiss(draft_id: int, body: Dismissal) -> dict:
     _finish(draft_id, "dismissed")
 
     return {"status": "dismissed"}
+
+
+@router.post("/api/drafts/{draft_id}/reopen")
+def reopen(draft_id: int, body: Reopening) -> dict:
+    if not reopen_draft(draft_id):
+        raise HTTPException(
+            status_code=409, detail="A newer draft already replaced this one"
+        )
+
+    return {"status": "waiting"}
 
 
 def _finish(draft_id: int, status: str, text: str | None = None) -> None:

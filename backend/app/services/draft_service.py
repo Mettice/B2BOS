@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from datetime import datetime
 
-from anthropic import AsyncAnthropic
+from anthropic import APIStatusError, AsyncAnthropic
 
 from app.core.config import settings
 from app.db.database import SessionLocal
@@ -24,6 +24,9 @@ client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
 
 # Stops two runs from writing the same draft twice.
 _drafts_lock = asyncio.Lock()
+
+# Why the last run could not write a draft, shown on the approval page.
+_last_problem = ""
 
 SYSTEM_PROMPT = """
 You prepare email replies for a B2B trading company. A person reads
@@ -174,10 +177,53 @@ async def update_draft(account_id: str, thread_id: str) -> str:
     return "written"
 
 
+def is_waiting(account_id: str, thread_id: str) -> bool:
+    """True when the customer wrote last and there is no draft for it."""
+    conversation = load_conversation(account_id, thread_id)
+
+    if not conversation or conversation[-1]["direction"] != "inbound":
+        return False
+
+    draft = get_latest_draft(account_id, thread_id)
+
+    return (
+        draft is None
+        or draft.answers_message_id != conversation[-1]["message_id"]
+    )
+
+
+def get_status() -> dict:
+    """What the page needs to know when a draft is missing."""
+    with SessionLocal() as db:
+        rows = db.query(
+            ConversationStateRecord.account_id,
+            ConversationStateRecord.thread_id
+        ).all()
+
+    return {
+        "without_draft": sum(
+            is_waiting(row.account_id, row.thread_id) for row in rows
+        ),
+        "writing": _drafts_lock.locked(),
+        "problem": _last_problem
+    }
+
+
+def explain_problem(exc: Exception) -> str:
+    if isinstance(exc, APIStatusError):
+        return f"Claude refused the request: {exc.message}"
+
+    return f"{type(exc).__name__}: {exc}"
+
+
 async def update_all_drafts(account_id: str) -> dict:
     """Go through the business threads. Spam never gets here, because only
     understood threads have a conversation state."""
+    global _last_problem
+
     async with _drafts_lock:
+        problem = ""
+
         with SessionLocal() as db:
             rows = db.query(ConversationStateRecord.thread_id).filter_by(
                 account_id=account_id
@@ -192,10 +238,11 @@ async def update_all_drafts(account_id: str) -> dict:
             except Exception as exc:
                 # No draft is saved, so the next sync tries again.
                 summary["failed"] += 1
+                problem = explain_problem(exc)
                 logger.error(
-                    "Draft failed for thread %s: %s",
-                    row.thread_id,
-                    type(exc).__name__
+                    "Draft failed for thread %s: %s", row.thread_id, problem
                 )
+
+        _last_problem = problem
 
         return dict(summary)
