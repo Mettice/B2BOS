@@ -33,7 +33,6 @@ def client(monkeypatch):
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     monkeypatch.setattr(draft_repository, "SessionLocal", factory)
-    monkeypatch.setattr(inbox, "LOCAL_HOSTS", {"localhost", "testclient"})
     monkeypatch.setattr(inbox, "load_conversation", lambda *_: [{
         "email_id": 1, "message_id": "m",
         "sender": "b@example.com", "recipient": "a@example.com",
@@ -120,12 +119,6 @@ def test_only_known_fonts_are_served(client):
     assert client.get(
         "/inbox/fonts/inter-latin-wght-normal.woff2"
     ).status_code == 200
-
-
-def test_other_addresses_are_refused(client):
-    for path in ("/inbox", "/api/drafts"):
-        answer = client.get(path, headers={"host": "example.com"})
-        assert answer.status_code == 403
 
 
 def test_the_reason_for_a_missing_draft_reaches_the_page(client, monkeypatch):

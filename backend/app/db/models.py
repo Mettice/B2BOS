@@ -220,3 +220,50 @@ class PriceRecord(Base):
     # Empty means "on request".
     unit_price = Column(Float, nullable=True)
     updated_at = Column(DateTime, nullable=False)
+
+
+class UserRecord(Base):
+    """Someone who can sign in. Added with: python -m app.users add"""
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, nullable=False, unique=True)
+    password_hash = Column(String, nullable=False)
+
+    # Goes up when the password changes, which ends all older logins.
+    session_version = Column(Integer, nullable=False)
+    created_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False
+    )
+
+
+class AttachmentRecord(Base):
+    """A file of an email. Only its text is kept, not the file itself."""
+    __tablename__ = "attachments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email_id = Column(
+        Integer, ForeignKey("emails.id"), nullable=False, index=True
+    )
+    zoho_id = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    size = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+
+    # Read by Claude from a scan or photo, so numbers can be misread.
+    from_scan = Column(Boolean, nullable=False)
+
+    # Why the file could not be read, otherwise empty.
+    problem = Column(String, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class AttachmentCheck(Base):
+    """Remembers which emails were already checked for files."""
+    __tablename__ = "attachment_checks"
+
+    email_id = Column(Integer, ForeignKey("emails.id"), primary_key=True)
+    attempts = Column(Integer, nullable=False)
+    done = Column(Boolean, nullable=False)

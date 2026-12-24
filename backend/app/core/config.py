@@ -21,6 +21,12 @@ class Settings:
         os.getenv("ANTHROPIC_DRAFT_MODEL") or ANTHROPIC_MODEL
     )
 
+    # Where the data lives. A server needs a folder that survives restarts.
+    DATABASE_URL = os.getenv("DATABASE_URL") or "sqlite:///./b2bos.db"
+
+    # Set ONLINE=true on the server: the login then only travels over HTTPS.
+    ONLINE = (os.getenv("ONLINE") or "").strip().lower() == "true"
+
     # Names shown on the page. Set them in .env, not in the code.
     APP_NAME = os.getenv("APP_NAME") or "B2BOS"
     COMPANY_NAME = os.getenv("COMPANY_NAME") or ""
@@ -30,6 +36,16 @@ class Settings:
     EMAIL_SYNC_INTERVAL_MINUTES = float(
         os.getenv("EMAIL_SYNC_INTERVAL_MINUTES", "15")
     )
+
+
+def check_session_secret(secret: str | None) -> None:
+    """A weak secret would let anyone sign in, so refuse to start."""
+    if len(secret or "") < 32:
+        raise RuntimeError(
+            "SESSION_SECRET in .env is missing or shorter than 32 "
+            "characters. Create one with: python -c \"import secrets; "
+            "print(secrets.token_urlsafe(48))\""
+        )
 
 
 settings = Settings()

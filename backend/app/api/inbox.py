@@ -3,12 +3,15 @@ import logging
 import re
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.integrations.zoho.attachment_service import fetch_attachment
+from app.repositories.attachment_repository import get_attachment
 from app.repositories.deal_fact_repository import get_facts_with_dates
 from app.repositories.draft_repository import (
     count_work,
@@ -23,6 +26,7 @@ from app.services.chat_service import ask_assistant
 from app.services.conversation_service import load_conversation
 from app.services.deal_summary import build_deal_note
 from app.services.draft_service import explain_problem, get_status
+from app.services.fact_extractor import quote_is_in
 from app.services.sync_scheduler import get_sync_status
 
 
@@ -31,31 +35,14 @@ logger = logging.getLogger(__name__)
 STATIC = Path(__file__).parent.parent / "static"
 PAGE = STATIC / "inbox.html"
 FONTS = {file.name: file for file in (STATIC / "fonts").glob("*.woff2")}
-LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 BLANK = re.compile(r"\[[^\[\]]+\]")
 
 TYPE_ORDER = {"buyer": 0, "other": 1, "supplier": 2}
 URGENCY_ORDER = {"high": 0, "normal": 1, "low": 2}
 
 
-def only_this_computer(request: Request) -> None:
-    """There is no login yet, so customer emails must not leave this machine.
-
-    Replace this with a real login before putting the app online.
-    """
-    client = request.client.host if request.client else ""
-
-    if (
-        request.url.hostname not in LOCAL_HOSTS
-        or client not in LOCAL_HOSTS
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="This page only works on the computer that runs the app"
-        )
-
-
-router = APIRouter(dependencies=[Depends(only_this_computer)])
+# The login in app/api/auth.py protects every address here.
+router = APIRouter()
 
 
 class SentReply(BaseModel):
@@ -86,11 +73,40 @@ class ChatRequest(BaseModel):
 def _messages_for_page(conversation: list[dict]) -> list[dict]:
     return [
         {
-            key: message[key] for key in
-            ("email_id", "direction", "sender", "received_at", "body")
+            **{
+                key: message[key] for key in
+                ("email_id", "direction", "sender", "received_at", "body")
+            },
+            "attachments": [
+                {
+                    key: file[key] for key in
+                    ("id", "name", "size", "from_scan", "problem")
+                }
+                for file in message.get("attachments", [])
+            ]
         }
         for message in conversation
     ]
+
+
+def _add_file_of_facts(facts: list[dict], conversation: list[dict]) -> None:
+    """Find out which facts come from a file instead of the email itself."""
+    emails = {
+        message["email_id"]: message for message in conversation
+        if message.get("attachments")
+    }
+
+    for fact in facts:
+        email = emails.get(fact["email_id"])
+
+        if email and not quote_is_in(fact["quote"], email["body"]):
+            fact["attachment_id"] = next(
+                (
+                    file["id"] for file in email["attachments"]
+                    if quote_is_in(fact["quote"], file["text"])
+                ),
+                None
+            )
 
 
 @router.get("/inbox")
@@ -114,6 +130,7 @@ def get_drafts() -> list[dict]:
         conversation = load_conversation(draft.account_id, draft.thread_id)
         latest = conversation[-1]
         facts = get_facts_with_dates(draft.account_id, draft.thread_id)
+        _add_file_of_facts(facts, conversation)
 
         result.append({
             "id": draft.id,
@@ -168,6 +185,40 @@ def get_conversations() -> list[dict]:
         })
 
     return sorted(result, key=lambda item: item["last_at"], reverse=True)
+
+
+def _file_or_404(attachment_id: int) -> dict:
+    file = get_attachment(attachment_id)
+
+    if file is None:
+        raise HTTPException(status_code=404, detail="There is no such file")
+
+    return file
+
+
+@router.get("/api/attachments/{attachment_id}/text")
+def get_attachment_text(attachment_id: int) -> dict:
+    return {"text": _file_or_404(attachment_id)["text"]}
+
+
+@router.get("/api/attachments/{attachment_id}/file")
+async def download_attachment(attachment_id: int) -> Response:
+    """Fetched from the mailbox each time, so no files are stored here."""
+    file = _file_or_404(attachment_id)
+    content = await fetch_attachment(
+        file["account_id"], file["folder_id"], file["message_id"],
+        file["zoho_id"]
+    )
+
+    # Always a download: a file from a stranger must not open as a page.
+    return Response(
+        content,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition":
+                f"attachment; filename*=UTF-8''{quote(file['name'], safe='')}"
+        }
+    )
 
 
 @router.get("/api/status")

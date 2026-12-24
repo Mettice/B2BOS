@@ -1,8 +1,7 @@
 """The price list: reference prices, EXW, that the person can change."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.api.inbox import only_this_computer
 from app.repositories.price_repository import (
     list_prices,
     replace_prices,
@@ -15,9 +14,7 @@ from app.services.price_matcher import PriceMatcher, with_totals
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_FILE_SIZE = 5 * 1024 * 1024
 
-router = APIRouter(
-    prefix="/api/prices", dependencies=[Depends(only_this_computer)]
-)
+router = APIRouter(prefix="/api/prices")
 
 
 class NewPrice(BaseModel):

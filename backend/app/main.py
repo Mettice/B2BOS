@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from app.integrations.zoho.zoho_mail import generate_oauth_url
 from starlette.middleware.sessions import SessionMiddleware
-from app.core.config import settings
+from app.core.config import check_session_secret, settings
 from fastapi import Request, HTTPException
 import httpx
 from app.db.models import ZohoToken, Email
@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from app.db.models import EmailClassificationRecord
 import asyncio
 from contextlib import asynccontextmanager
+from app.api.auth import add_login
 from app.api.inbox import router as inbox_router
 from app.api.prices import router as prices_router
 from app.services.message_direction import check_company_addresses
@@ -38,17 +39,26 @@ app = FastAPI(
     lifespan=lifespan,
     title= "B2BOS",
     description="AI POWERED BUSINESS EMAIL ASSISTANT WITH HUMAN IN THE LOOP",
-    version="0.1.0"
+    version="0.1.0",
+    # The list of all addresses is only useful while developing.
+    openapi_url=None if settings.ONLINE else "/openapi.json"
     )
 
 
 
+check_session_secret(settings.SESSION_SECRET)
 check_company_addresses()
 Base.metadata.create_all(bind=engine)
 
+# The session has to be added after the login: the last one runs first.
+add_login(app)
 app.add_middleware(
     SessionMiddleware,
-    secret_key=settings.SESSION_SECRET
+    secret_key=settings.SESSION_SECRET,
+    session_cookie="desk_session",
+    max_age=7 * 24 * 60 * 60,
+    same_site="lax",
+    https_only=settings.ONLINE
 )
 
 app.include_router(inbox_router)
@@ -56,12 +66,13 @@ app.include_router(prices_router)
 
 
 @app.get('/')
+def home():
+    return RedirectResponse(url="/inbox")
+
+
+@app.get("/health")
 def health_check():
-    return {
-        "status": "running",
-        "Application": "B2BOS",
-        "Message": "Welcome to B2BOS",
-    }
+    return {"status": "running"}
 
 @app.get("/sync/settings")
 def get_sync_settings():

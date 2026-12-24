@@ -14,6 +14,10 @@ from app.repositories.classification_repository import (
     save_classification
 )
 from app.schemas.classification import EmailCategory
+from app.repositories.attachment_repository import (
+    get_thread_attachments
+)
+from app.services.attachment_service import read_new_attachments
 from app.services.email_classifier import classify_email
 from app.services.email_extractor import extract_email_requirements
 from app.services.message_direction import identify_message_direction
@@ -36,6 +40,8 @@ def load_conversation(account_id: str, thread_id: str) -> list[dict]:
             Email.thread_id == thread_id
         ).order_by(Email.received_at, Email.id).all()
 
+    files = get_thread_attachments(account_id, thread_id)
+
     return [
         {
             "email_id": email.id,
@@ -47,7 +53,8 @@ def load_conversation(account_id: str, thread_id: str) -> list[dict]:
             "received_at": str(email.received_at),
             "needs_review": bool(email.needs_review),
             **identify_message_direction(email.sender, email.recipient),
-            "facts_extracted": email.facts_extracted_at is not None
+            "facts_extracted": email.facts_extracted_at is not None,
+            "attachments": files.get(email.id, [])
         }
         for email in emails
     ]
@@ -114,6 +121,9 @@ async def understand_thread(account_id: str, thread_id: str) -> str:
     if not await is_business(conversation):
         return "not_business"
 
+    await read_new_attachments(account_id, thread_id)
+    conversation = load_conversation(account_id, thread_id)
+
     await save_new_facts(account_id, thread_id, conversation)
 
     latest = conversation[-1]
@@ -123,9 +133,14 @@ async def understand_thread(account_id: str, thread_id: str) -> str:
     if record and record.last_message_id == latest["message_id"]:
         return "unchanged"
 
+    # The files are left out here: they only matter for facts and drafts.
+    emails = [
+        {key: m[key] for key in m if key != "attachments"}
+        for m in conversation
+    ]
     state = await extract_email_requirements(
-        current_message=latest,
-        previous_messages=conversation[:-1]
+        current_message=emails[-1],
+        previous_messages=emails[:-1]
     )
 
     save_conversation_state(

@@ -110,6 +110,7 @@ def build_deal_note(facts: list[dict]) -> list[dict]:
             "sources": [
                 {
                     "email_id": fact["email_id"],
+                    "attachment_id": fact.get("attachment_id"),
                     "value": _describe(fact, name_product),
                     "stated_by": fact["stated_by"],
                     "received_at": fact["received_at"],

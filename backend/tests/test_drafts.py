@@ -44,6 +44,7 @@ def thread(monkeypatch):
     monkeypatch.setattr(
         draft_repository, "SessionLocal", sessionmaker(bind=engine)
     )
+    monkeypatch.setattr(draft_service, "get_unchecked_emails", lambda *_: [])
     state = {"messages": list(ASKED), "calls": 0}
 
     async def fake_claude(conversation):

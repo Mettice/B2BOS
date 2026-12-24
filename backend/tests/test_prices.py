@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api import inbox, prices
+from app.api import prices
 from app.db.models import Base
 from app.repositories import price_repository
 from app.services.price_matcher import PriceMatcher, with_totals
@@ -63,7 +63,6 @@ def client(monkeypatch):
     monkeypatch.setattr(
         price_repository, "SessionLocal", sessionmaker(bind=engine)
     )
-    monkeypatch.setattr(inbox, "LOCAL_HOSTS", {"localhost", "testclient"})
     app = FastAPI()
     app.include_router(prices.router)
 
@@ -150,9 +149,3 @@ def test_an_empty_list_is_fine():
     assert PriceMatcher([]).match("Soap 100g") == {
         "sure": False, "products": []
     }
-
-
-def test_other_addresses_are_refused(client):
-    assert client.get(
-        "/api/prices", headers={"host": "example.com"}
-    ).status_code == 403

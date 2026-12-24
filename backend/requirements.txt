@@ -11,3 +11,6 @@ beautifulsoup4
 anthropic
 pytest
 openpyxl
+pypdf
+python-docx
+xlrd
