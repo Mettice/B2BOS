@@ -42,6 +42,9 @@ sample_prices=[dict(id=501,category='Oil',name='Sunflower oil 1 L',units_per_cas
 sample_pdf=tiny_pdf()
 sample_mailbox=[dict(account_id='demo',problem=None,refreshed_at='2026-12-27 10:25:00',folders=[dict(id=kind,name=kind.title(),type=kind,available=True,complete=True,messages=[dict(message_id=kind+str(i),thread_id='folder-'+kind+str(i),sender='sales@example.test' if kind!='inbox' else 'customer@example.test',recipient='customer@example.test' if kind!='inbox' else 'sales@example.test',subject=f'Synthetic {kind} message {i}',summary='Read-only example from the mailbox folder.',received_at='2026-12-27T10:24:00+00:00')for i in range(1,7)])for kind in ['inbox','sent','drafts']])]
 preview_jobs=[]
+for folder in sample_mailbox[0]['folders']:
+ if folder['type']=='inbox':
+  for index,message in enumerate(folder['messages']):message['read_state']='unread' if index%2==0 else 'read'
 def preview_outbox():
  for job in preview_jobs:
   if job['status']=='queued' and datetime.fromisoformat(job['due_at'])<=datetime.now(timezone.utc):
@@ -80,6 +83,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_response(200); self.send_header('Content-Type','application/json'); self.end_headers(); self.wfile.write(json.dumps(data).encode())
  def do_POST(self):
   body=json.loads(self.rfile.read(int(self.headers.get('Content-Length',0))) or '{}')
+  if self.path=='/api/mailbox/refresh':return self.respond(sample_mailbox)
   if self.path.startswith('/api/drafts/') and self.path.endswith('/queue-send'):
    existing=next((j for j in preview_jobs if j['request_key']==body['request_key']),None)
    if existing:return self.respond(dict(existing,server_now=datetime.now(timezone.utc).isoformat()))

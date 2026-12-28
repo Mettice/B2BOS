@@ -32,8 +32,8 @@ from app.services.draft_service import explain_problem, get_status
 from app.services.fact_extractor import quote_is_in
 from app.services.follow_up_service import other_side
 from app.services.message_direction import get_company_addresses
-from app.services.sync_scheduler import get_sync_status
-from app.services.mailbox_folders import get_mailbox_snapshots, get_folder_message
+from app.services.sync_scheduler import get_sync_status, connected_accounts
+from app.services.mailbox_folders import get_mailbox_snapshots, get_folder_message, refresh_mailbox_folders
 from app.integrations.zoho.email_service import fetch_email_content
 from app.services.email_parser import clean_email_body
 
@@ -64,6 +64,10 @@ class Dismissal(BaseModel):
 
 class Reopening(BaseModel):
     reopen: bool
+
+
+class MailboxRefresh(BaseModel):
+    refresh: bool
 
 
 class ChatTurn(BaseModel):
@@ -229,6 +233,16 @@ def get_other_threads() -> list[dict]:
 
 @router.get("/api/mailbox")
 def mailbox_folders():
+    return get_mailbox_snapshots()
+
+
+@router.post("/api/mailbox/refresh")
+async def refresh_folders(body: MailboxRefresh):
+    """Read-only provider refresh: no ingestion, classification or drafting."""
+    if not body.refresh:
+        raise HTTPException(400, "Confirm the folder refresh.")
+    for account_id in connected_accounts():
+        await refresh_mailbox_folders(account_id)
     return get_mailbox_snapshots()
 
 

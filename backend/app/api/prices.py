@@ -12,6 +12,7 @@ from app.services.price_matcher import PriceMatcher, with_totals
 
 
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+EXCEL_TYPES = {EXCEL, "application/vnd.ms-excel", "application/vnd.ms-excel.sheet.macroenabled.12"}
 MAX_FILE_SIZE = 5 * 1024 * 1024
 
 router = APIRouter(prefix="/api/prices")
@@ -35,8 +36,8 @@ def get_prices() -> list[dict]:
 async def upload(request: Request) -> dict:
     """Replace the list with the uploaded Excel file."""
     # The content type also stops other websites from posting here.
-    if request.headers.get("content-type") != EXCEL:
-        raise HTTPException(status_code=415, detail="Send an .xlsx file")
+    if request.headers.get("content-type", "").split(";")[0].lower() not in EXCEL_TYPES:
+        raise HTTPException(status_code=415, detail="Send an .xlsx, .xlsm or .xls file")
 
     content = bytearray()
 

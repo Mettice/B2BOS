@@ -8,6 +8,7 @@ import re
 from datetime import datetime
 
 from anthropic import AsyncAnthropic
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.repositories.price_repository import list_prices
@@ -163,40 +164,42 @@ async def ask_assistant(
     catalog = matcher.look_up(request, limit=10) if matcher else None
     details = catalog_context(request, context) if matcher else None
 
-    response = await client.messages.parse(
-        model=settings.ANTHROPIC_DRAFT_MODEL,
-        max_tokens=4096,
-        system=SYSTEM_PROMPT,
-        messages=[
-            {
-                "role": "user",
-                "content": json.dumps(
-                    {
-                        "today": datetime.now().strftime("%A %d %B %Y"),
-                        "conversation": conversation_for_claude(
-                            conversation
-                        ),
-                        "reply_now": reply,
-                        "noticed_earlier": noticed,
-                        "price_list": price_list,
-                        "price_list_status": {"total_products": len(products), "currency": "EUR", "basis": "net, EXW", "results_limited": len(price_list)<len(products)},
-                        **({"catalog_search": catalog} if catalog else {}),
-                        **({"catalog_context": details} if details else {}),
-                        "deal_facts": (facts or [])[-100:],
-                        "chat_so_far": history,
-                        "request": request
-                    },
-                    ensure_ascii=False
-                )
-            }
-        ],
-        output_format=AssistantAnswer
-    )
+    try:
+        response = await client.messages.parse(
+            model=settings.ANTHROPIC_DRAFT_MODEL,
+            max_tokens=8192,
+            system=SYSTEM_PROMPT,
+            messages=[
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {
+                            "today": datetime.now().strftime("%A %d %B %Y"),
+                            "conversation": conversation_for_claude(
+                                conversation
+                            ),
+                            "reply_now": reply,
+                            "noticed_earlier": noticed,
+                            "price_list": price_list,
+                            "price_list_status": {"total_products": len(products), "currency": "EUR", "basis": "net, EXW", "results_limited": len(price_list)<len(products)},
+                            **({"catalog_search": catalog} if catalog else {}),
+                            **({"catalog_context": details} if details else {}),
+                            "deal_facts": (facts or [])[-100:],
+                            "chat_so_far": history,
+                            "request": request
+                        },
+                        ensure_ascii=False
+                    )
+                }
+            ],
+            output_format=AssistantAnswer
+        )
+    except ValidationError as exc:
+        raise ValueError("The assistant returned an incomplete answer. Your draft is unchanged. Try requesting fewer products or a shorter edit.") from exc
 
     result = response.parsed_output
-
     if response.stop_reason == "max_tokens" or result is None:
-        raise ValueError(f"No complete answer: {response.stop_reason}")
+        raise ValueError("The assistant answer was cut off. Your draft is unchanged. Try requesting fewer products or a shorter edit.")
 
     new_reply = result.new_reply.strip()
 

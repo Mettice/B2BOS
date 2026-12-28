@@ -29,6 +29,18 @@ def message(number):
     return {'messageId':str(number),'folderId':'i','threadId':'t','fromAddress':'sender@example.test','toAddress':'recipient@example.test','subject':'Synthetic subject','receivedTime':'1709887053409','summary':'Synthetic preview'}
 
 
+@pytest.mark.parametrize('metadata,expected',[
+    ({'status':'0'},'unread'),({'status':0},'unread'),
+    ({'status':'1'},'read'),({'status':1},'read'),
+    ({'isRead':False},'unread'),({'unread':False},'read'),
+    ({'status':'read'},'read'),({'status':'unread'},'unread'),
+    ({},'unknown'),({'status':'unexpected'},'unknown'),
+    ({'status2':'1'},'unknown'),({'status':None},'unknown'),
+])
+def test_read_status_uses_known_values_only(metadata,expected):
+    assert folders.message_read_state(metadata)==expected
+
+
 def test_refresh_types_moves_and_drafts_remain_separate(db,monkeypatch):
     calls=[]
     async def get(account,path,params=None):
@@ -109,3 +121,31 @@ def test_folder_reader_uses_verified_message_and_read_only_content(db,monkeypatc
     assert result.status_code==200 and 'Draft content' in result.json()['body']
     assert client.get('/api/mailbox/a/d/missing').status_code==404
     assert calls==[('a','1','d')]
+
+
+def test_known_messages_refresh_read_state_without_importing_or_ai(db,monkeypatch):
+    status=['0'];calls=[]
+    async def get(account,path,params=None):
+        calls.append(path)
+        if path=='folders':return [{'folderId':'i','folderType':'Inbox','folderName':'Inbox','path':'/Inbox'}]
+        return [{**message(1),'status':status[0]}]
+    monkeypatch.setattr(folders,'_get',get)
+    asyncio.run(folders.refresh_mailbox_folders('a'))
+    assert folders.get_mailbox_snapshots()[0]['folders'][0]['messages'][0]['read_state']=='unread'
+    status[0]='1'
+    asyncio.run(folders.refresh_mailbox_folders('a'))
+    assert folders.get_mailbox_snapshots()[0]['folders'][0]['messages'][0]['read_state']=='read'
+    with db() as session:assert session.query(Email).count()==0
+    assert calls==['folders','messages/view','folders','messages/view']
+
+
+def test_read_status_endpoint_only_refreshes_folder_metadata(db,monkeypatch):
+    calls=[]
+    async def refresh(account):calls.append(account);return {'folders':3}
+    monkeypatch.setattr(inbox,'connected_accounts',lambda:['synthetic-account'])
+    monkeypatch.setattr(inbox,'refresh_mailbox_folders',refresh)
+    app=FastAPI();app.include_router(inbox.router);client=TestClient(app)
+    assert client.post('/api/mailbox/refresh',json={'refresh':False}).status_code==400
+    assert calls==[]
+    assert client.post('/api/mailbox/refresh',json={'refresh':True}).status_code==200
+    assert calls==['synthetic-account']

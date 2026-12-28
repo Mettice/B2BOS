@@ -13,6 +13,19 @@ MAX_MESSAGES = 500
 STANDARD = {"inbox", "sent", "drafts"}
 
 
+def message_read_state(message):
+    """Normalize Zoho's status field; never infer read state from status2.
+
+    Unknown/older snapshot values stay unknown, rather than looking read.
+    """
+    if isinstance(message.get('isRead'), bool):
+        return 'read' if message['isRead'] else 'unread'
+    if isinstance(message.get('unread'), bool):
+        return 'unread' if message['unread'] else 'read'
+    value=str(message.get('status','')).strip().lower()
+    return {'0':'unread','1':'read','unread':'unread','read':'read'}.get(value,'unknown')
+
+
 async def _get(account_id, path, params=None):
     token = await get_valid_access_token(account_id)
     async with httpx.AsyncClient(timeout=30) as client:
@@ -70,6 +83,7 @@ async def refresh_mailbox_folders(account_id):
                             "sender": message.get("fromAddress", ""), "recipient": message.get("toAddress", ""),
                             "subject": message.get("subject") or "(No subject)",
                             "summary": message.get("summary", ""),
+                            "read_state": message_read_state(message),
                             "received_at": datetime.fromtimestamp(int(message.get("receivedTime") or message.get("sentDateInGMT") or 0)/1000, tz=timezone.utc).isoformat(),
                         })
                         locations[message_id] = item["id"]

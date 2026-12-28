@@ -149,3 +149,27 @@ def test_an_empty_list_is_fine():
     assert PriceMatcher([]).match("Soap 100g") == {
         "sure": False, "products": []
     }
+
+
+def test_new_file_replaces_every_previous_product(client):
+    upload(client, excel())
+    assert upload(client, excel(rows=[('New', 'New product', 6, 40, 2.5)])).json() == {'loaded': 1}
+    assert [p['name'] for p in client.get('/api/prices').json()] == ['New product']
+
+
+def test_alternative_headings_text_prices_and_multiple_sheets(client):
+    book = Workbook()
+    sheet = book.active
+    sheet.append(['Item', 'Price per unit', 'Units per case'])
+    sheet.append(['Synthetic A', 'EUR 1,25', '12'])
+    sheet = book.create_sheet('Drinks')
+    sheet.append(['Description', 'Unit price'])
+    sheet.append(['Synthetic B', 2])
+    data = io.BytesIO(); book.save(data)
+    assert upload(client, data.getvalue()).json() == {'loaded': 2}
+    rows = client.get('/api/prices').json()
+    assert rows[0]['prices']['case'] == '15.00'
+
+
+def test_macro_excel_content_type_is_accepted(client):
+    assert upload(client, excel(), 'application/vnd.ms-excel.sheet.macroEnabled.12').status_code == 200

@@ -170,3 +170,21 @@ def test_chat_receives_sourced_deal_facts(client,monkeypatch):
     monkeypatch.setattr(inbox,'ask_assistant',answer)
     assert client.post('/api/drafts/2/chat',json={'message':'Check delivery details','reply':'Hello'}).status_code==200
     assert captured['facts']==facts
+
+
+def test_truncated_json_keeps_draft(monkeypatch):
+    async def parse(**arguments):
+        assert arguments['max_tokens'] == 8192
+        return AssistantAnswer.model_validate_json('{"answer":"unfinished')
+    monkeypatch.setattr(chat_service, 'client', SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+    with pytest.raises(ValueError, match='Your draft is unchanged') as exc:
+        asyncio.run(chat_service.ask_assistant(CONVERSATION, REPLY, [], [], 'Edit'))
+    assert 'unfinished' not in str(exc.value)
+
+
+def test_token_limit_never_applies_partial_reply(monkeypatch):
+    async def parse(**arguments):
+        return SimpleNamespace(stop_reason='max_tokens', parsed_output=AssistantAnswer(answer='Done', reply_changed=True, new_reply='partial'))
+    monkeypatch.setattr(chat_service, 'client', SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+    with pytest.raises(ValueError, match='cut off'):
+        asyncio.run(chat_service.ask_assistant(CONVERSATION, REPLY, [], [], 'Edit'))

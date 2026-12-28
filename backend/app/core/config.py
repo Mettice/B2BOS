@@ -1,8 +1,11 @@
 
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
+# Existing environment and backend .env take precedence over CLI-pulled values.
 load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[3] / ".env.local", override=False)
 
 
 class Settings:

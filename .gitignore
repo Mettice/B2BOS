@@ -55,3 +55,6 @@ Thumbs.db
 *.pdf
 *.xlsx
 *.xls
+
+.neon
+node_modules/
