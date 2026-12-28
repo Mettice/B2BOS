@@ -396,7 +396,7 @@ body[data-view] .nav button:hover{background:var(--accent-soft);border-color:var
   <aside aria-label="Deal details"><h2 id="name"></h2><p id="address"></p><p id="intent"></p><ul id="facts"></ul><section id="risk-part"><h3><svg class="i"><use href="#i-warn"/></svg>Check first</h3><ul class="risks" id="risks"></ul></section><section id="ask-part"><h3><svg class="i"><use href="#i-question"/></svg>They haven't told you yet</h3><ul id="asks"></ul></section><div id="decide"></div><details id="log-part"><summary>What the assistant did</summary><ul class="log" id="log"></ul></details></aside>
 </main>
 <main class="page" id="prices-page" hidden><h1>Price list</h1><p id="price-info">Reference prices in EUR, net, EXW.</p>
-  <div class="tools"><input type="search" id="price-search" placeholder="Search a product" aria-label="Search a product"><button id="price-odd" aria-pressed="false"></button><button id="upload">Upload Excel</button><input type="file" id="price-file" accept=".xlsx,.xlsm,.xls" hidden></div>
+  <div class="tools"><input type="search" id="price-search" placeholder="Search a product" aria-label="Search a product"><button id="price-odd" aria-pressed="false"></button><button id="upload">Add Excel files</button><input type="file" id="price-file" accept=".xlsx,.xlsm,.xls" multiple hidden></div>
   <div class="sheet"><table id="price-table"><thead><tr><th>Category</th><th>Product</th><th class="n">Units/case</th><th class="n">Cases/pallet</th><th class="n">Unit price</th><th class="n">Case price</th><th class="n">Pallet price</th><th>Updated</th></tr></thead><tbody id="price-rows"></tbody></table><div id="no-prices" hidden><h2></h2><p class="soft"></p></div></div></main>
 <main class="page" id="catalog-page" hidden><h1>Catalog</h1><p id="catalog-info"></p>
   <div class="tools"><input type="search" id="catalog-search" placeholder="Search a product" aria-label="Search the catalog"><button id="catalog-wanted" aria-pressed="false"></button><button id="catalog-add">Add a product</button><a id="catalog-file" href="/api/catalog/file" download>Download</a><button id="catalog-upload">Upload PDF</button><input type="file" id="catalog-input" accept="application/pdf,.pdf" hidden></div>
@@ -858,8 +858,27 @@ function drawPrices() {
   labelSheet($("price-table"));
 }
 $("price-search").oninput = drawPrices; $("price-odd").onclick = () => { oddOnly = !oddOnly; drawPrices(); };
-$("upload").onclick = () => prices?.length ? menu($("upload"), ["The new file replaces the whole list, with the prices you changed here.", { name: "Choose the file", run: () => $("price-file").click() }]) : $("price-file").click();
-$("price-file").onchange = async () => { const file = $("price-file").files[0]; if (!file) return; $("upload").disabled = true; try { const r = await call("/api/prices", { method: "PUT", headers: { "Content-Type": /\.xls$/i.test(file.name) ? "application/vnd.ms-excel" : /\.xlsm$/i.test(file.name) ? "application/vnd.ms-excel.sheet.macroEnabled.12" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file }); await loadPrices(); toast(`${many(r.loaded, "product")} loaded.`); } catch (e) { toast(e.message); } finally { $("upload").disabled = false; $("price-file").value = ""; } };
+$("upload").onclick = () => $("price-file").click();
+const priceUploadInfo = el("p", "Add one or more Excel files. Existing products stay; exact product, category and packing matches use the latest uploaded price.", "small soft");
+$("prices-page").querySelector(".tools").after(priceUploadInfo);
+const priceUploadResult = el("p", "", "small"); priceUploadResult.hidden = true; priceUploadResult.setAttribute("role", "status"); priceUploadResult.style.cssText = "white-space:pre-line;overflow-wrap:anywhere;flex-shrink:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;"; priceUploadInfo.after(priceUploadResult);
+$("price-file").onchange = async () => {
+  const files = Array.from($("price-file").files); if (!files.length) return;
+  $("upload").disabled = true; const results = [];
+  try {
+    for (let i=0; i<files.length; i++) {
+      const file = files[i]; $("upload").textContent = `Uploading ${i+1} of ${files.length}`;
+      try {
+        const r = await call("/api/prices", { method: "PUT", headers: { "Content-Type": /\.xls$/i.test(file.name) ? "application/vnd.ms-excel" : /\.xlsm$/i.test(file.name) ? "application/vnd.ms-excel.sheet.macroEnabled.12" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
+        results.push(`${file.name}: ${r.added ?? r.loaded} added, ${r.updated ?? 0} updated.`);
+      } catch (e) { results.push(`${file.name}: not imported. ${e.message}`); }
+      priceUploadResult.hidden = false; priceUploadResult.textContent = results.join("\n");
+    }
+    await loadPrices();
+  } catch (e) { toast(e.message); }
+  finally { $("upload").disabled = false; $("upload").textContent = "Add Excel files"; $("price-file").value = ""; }
+};
+
 /* The catalog page */
 let catalog = null, wantedOnly = false, readingTimer;
 async function loadCatalog() { catalog = await call("/api/catalog"); status.has_catalog = !!catalog.file; if (page === "catalog") { drawCatalog(); watchReading(); } }

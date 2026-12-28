@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.repositories.price_repository import (
     list_prices,
-    replace_prices,
+    merge_prices,
     update_price
 )
 from app.services.price_import import PriceListError, read_price_list
@@ -34,7 +34,7 @@ def get_prices() -> list[dict]:
 
 @router.put("")
 async def upload(request: Request) -> dict:
-    """Replace the list with the uploaded Excel file."""
+    """Add an Excel list without removing products from earlier uploads."""
     # The content type also stops other websites from posting here.
     if request.headers.get("content-type", "").split(";")[0].lower() not in EXCEL_TYPES:
         raise HTTPException(status_code=415, detail="Send an .xlsx, .xlsm or .xls file")
@@ -55,9 +55,10 @@ async def upload(request: Request) -> dict:
         # The old list stays in place.
         raise HTTPException(status_code=400, detail=str(exc))
 
-    replace_prices(products)
-
-    return {"loaded": len(products)}
+    try:
+        return merge_prices(products)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 
 @router.patch("/{price_id}")

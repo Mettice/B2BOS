@@ -80,7 +80,7 @@ def match(client, text):
 
 
 def test_the_excel_file_is_loaded_with_case_and_pallet_prices(client):
-    assert upload(client, excel()).json() == {"loaded": len(ROWS)}
+    assert upload(client, excel()).json() == {"loaded": len(ROWS), "added": len(ROWS), "updated": 0}
     found = {p["name"]: p for p in client.get("/api/prices").json()}
 
     assert found["Nocci Cream 750g"]["prices"] == {
@@ -151,10 +151,11 @@ def test_an_empty_list_is_fine():
     }
 
 
-def test_new_file_replaces_every_previous_product(client):
+def test_new_file_keeps_every_previous_product(client):
     upload(client, excel())
-    assert upload(client, excel(rows=[('New', 'New product', 6, 40, 2.5)])).json() == {'loaded': 1}
-    assert [p['name'] for p in client.get('/api/prices').json()] == ['New product']
+    assert upload(client, excel(rows=[('New', 'New product', 6, 40, 2.5)])).json() == {'loaded': 1, 'added': 1, 'updated': 0}
+    assert len(client.get('/api/prices').json()) == len(ROWS) + 1
+    assert client.get('/api/prices').json()[-1]['name'] == 'New product'
 
 
 def test_alternative_headings_text_prices_and_multiple_sheets(client):
@@ -166,10 +167,36 @@ def test_alternative_headings_text_prices_and_multiple_sheets(client):
     sheet.append(['Description', 'Unit price'])
     sheet.append(['Synthetic B', 2])
     data = io.BytesIO(); book.save(data)
-    assert upload(client, data.getvalue()).json() == {'loaded': 2}
+    assert upload(client, data.getvalue()).json() == {'loaded': 2, 'added': 2, 'updated': 0}
     rows = client.get('/api/prices').json()
     assert rows[0]['prices']['case'] == '15.00'
 
 
 def test_macro_excel_content_type_is_accepted(client):
     assert upload(client, excel(), 'application/vnd.ms-excel.sheet.macroEnabled.12').status_code == 200
+
+
+def test_reupload_updates_exact_matches_without_duplicates_or_id_changes(client):
+    upload(client, excel())
+    before = client.get('/api/prices').json()
+    result = upload(client, excel(rows=[('Sweets', 'Nocci Cream 200g', 9, 165, 2.0)])).json()
+    after = client.get('/api/prices').json()
+    assert result == {'loaded': 1, 'added': 0, 'updated': 1}
+    assert len(after) == len(before)
+    assert after[0]['id'] == before[0]['id']
+    assert after[0]['prices']['unit'] == '2.00'
+    assert after[1:] == before[1:]
+
+
+def test_same_name_with_different_packing_is_kept_separate(client):
+    upload(client, excel(rows=[('Sweets', 'Synthetic product', 6, 40, 2.0)]))
+    upload(client, excel(rows=[('Sweets', 'Synthetic product', 12, 40, 1.0)]))
+    assert len(client.get('/api/prices').json()) == 2
+
+
+def test_multiple_uploads_then_bad_file_preserve_all_saved_prices(client):
+    upload(client, excel(rows=[('A', 'Synthetic A', 6, 40, 2.0)]))
+    upload(client, excel(rows=[('B', 'Synthetic B', 6, 40, 3.0)]))
+    before = client.get('/api/prices').json()
+    assert upload(client, b'broken file').status_code == 400
+    assert client.get('/api/prices').json() == before
