@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.db.database import SessionLocal
 from app.db.models import ZohoToken
 from app.services.email_ingestion import ingest_emails
+from app.services.mailbox_folders import refresh_mailbox_folders
 
 
 logger = logging.getLogger(__name__)
@@ -53,7 +54,9 @@ async def _sync_all_accounts() -> dict:
 
     for account_id in connected_accounts():
         try:
+            mailbox = await refresh_mailbox_folders(account_id)
             results[account_id] = await ingest_emails(account_id)
+            results[account_id]["mailbox"] = mailbox
             results[account_id]["threads"] = await understand_all_threads(
                 account_id
             )

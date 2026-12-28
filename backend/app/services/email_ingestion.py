@@ -12,6 +12,7 @@ from app.repositories.email_repository import (
     save_email
 )
 from app.schemas.email import IncomingEmail
+from app.services.mailbox_folders import get_mailbox_snapshots
 
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,11 @@ async def ingest_emails(
             "failed": 0
         }
 
+        excluded={f['id'] for a in get_mailbox_snapshots() if a['account_id']==account_id for f in a['folders'] if f.get('provider_type', f['type']) in {'drafts','trash','spam','templates','outbox'}}
         for email in emails:
+            if str(email.get('folderId')) in excluded:
+                summary['skipped'] += 1
+                continue
             try:
                 await _save_one(account_id, email, summary)
 

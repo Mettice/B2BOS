@@ -18,6 +18,8 @@ from app.api.catalog import router as catalog_router
 from app.api.deals import router as deals_router
 from app.api.inbox import router as inbox_router
 from app.api.prices import router as prices_router
+from app.api.outbox import router as outbox_router
+from app.services.outbox_service import recover_interrupted_jobs, run_outbox_forever
 from app.services.message_direction import check_company_addresses
 from app.services.sync_scheduler import (
     run_email_sync_forever,
@@ -32,9 +34,15 @@ from app.services.sync_scheduler import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    recover_interrupted_jobs()
+    outbox_task = asyncio.create_task(run_outbox_forever())
     sync_task = asyncio.create_task(run_email_sync_forever())
-    yield
-    sync_task.cancel()
+    try:
+        yield
+    finally:
+        sync_task.cancel()
+        outbox_task.cancel()
+        await asyncio.gather(sync_task,outbox_task,return_exceptions=True)
 
 
 app = FastAPI(
@@ -67,6 +75,7 @@ app.include_router(inbox_router)
 app.include_router(prices_router)
 app.include_router(deals_router)
 app.include_router(catalog_router)
+app.include_router(outbox_router)
 
 
 @app.get('/')

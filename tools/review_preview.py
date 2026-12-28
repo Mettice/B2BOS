@@ -1,4 +1,6 @@
 import json
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -38,6 +40,13 @@ def tiny_pdf():
 # All prices and the PDF below are invented preview fixtures.
 sample_prices=[dict(id=501,category='Oil',name='Sunflower oil 1 L',units_per_case=12,cases_per_pallet=80,unit_price=1.25,updated_at='2026-12-27 10:00:00',prices=dict(unit='1.25',case='15.00',pallet='1200.00')),dict(id=502,category='Oil',name='Extra virgin olive oil 1 L',units_per_case=12,cases_per_pallet=80,unit_price=4.20,updated_at='2026-12-27 10:00:00',prices=dict(unit='4.20',case='50.40',pallet='4032.00'))]
 sample_pdf=tiny_pdf()
+sample_mailbox=[dict(account_id='demo',problem=None,refreshed_at='2026-12-27 10:25:00',folders=[dict(id=kind,name=kind.title(),type=kind,available=True,complete=True,messages=[dict(message_id=kind+str(i),thread_id='folder-'+kind+str(i),sender='sales@example.test' if kind!='inbox' else 'customer@example.test',recipient='customer@example.test' if kind!='inbox' else 'sales@example.test',subject=f'Synthetic {kind} message {i}',summary='Read-only example from the mailbox folder.',received_at='2026-12-27T10:24:00+00:00')for i in range(1,7)])for kind in ['inbox','sent','drafts']])]
+preview_jobs=[]
+def preview_outbox():
+ for job in preview_jobs:
+  if job['status']=='queued' and datetime.fromisoformat(job['due_at'])<=datetime.now(timezone.utc):
+   job.update(status='failed',problem='Synthetic preview: delivery is disabled. No email was sent.')
+ return [dict(job,server_now=datetime.now(timezone.utc).isoformat())for job in preview_jobs[-3:]]
 items[0]['conversation'][-1]['attachments']=[dict(id=900,name='sample-specification.pdf',size=len(sample_pdf),from_scan=False,problem=None)]
 
 class Handler(BaseHTTPRequestHandler):
@@ -47,9 +56,20 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/attachments/900/file':
    self.send_response(200); self.send_header('Content-Type','application/pdf'); self.send_header('Content-Disposition','attachment; filename=sample-specification.pdf'); self.end_headers(); self.wfile.write(sample_pdf); return
   if p=='/api/attachments/900/text': return self.respond({'text':'Synthetic product specification. This is an invented preview file.'})
+  if p=='/api/mailbox': return self.respond(sample_mailbox)
+  if p=='/api/outbox': return self.respond(preview_outbox())
+  if p.startswith('/api/drafts/') and p.endswith('/send-preview'):
+   return self.respond(dict(from_address='sales@example.test',to_address='customer@example.test',subject='Re: Synthetic preview enquiry',undo_seconds=10,attachments_supported=False,format='Plain text'))
+  if p.startswith('/api/mailbox/demo/'):
+   parts=p.split('/');folder=next((f for f in sample_mailbox[0]['folders']if f['id']==parts[-2]),None)
+   message=next((m for m in (folder['messages']if folder else [])if m['message_id']==parts[-1]),None)
+   if message:return self.respond(dict(message,body='This is an invented mailbox message.\n\nZoho drafts remain separate from AI reply drafts. No mailbox write or send action is performed.'))
+   self.send_error(404);return
   if p.startswith('/api/'):
 
-   return self.respond({'/api/drafts':items,'/api/status':dict(app_name='TradeAI',connected=True,last_check='2026-12-27 10:25:00',without_draft=0,work={}),'/api/deals':[],'/api/other':[],'/api/handled':[],'/api/me':{'email':'alex@example.com'},'/api/prices':sample_prices}.get(p,{}))
+   preview_outbox()
+   visible=[d for d in items if not any(j['draft_id']==d['id'] and j['status']=='queued'for j in preview_jobs)]
+   return self.respond({'/api/drafts':visible,'/api/status':dict(app_name='TradeAI',connected=True,last_check='2026-12-27 10:25:00',without_draft=0,work={}),'/api/deals':[],'/api/other':[],'/api/handled':[],'/api/me':{'email':'alex@example.com'},'/api/prices':sample_prices}.get(p,{}))
   static=ROOT/'backend/app/static'
   if p in ['/','/inbox']: path=static/'inbox.html'
   elif p.startswith('/inbox/fonts/') and '/' not in p.removeprefix('/inbox/fonts/') and p.endswith('.woff2'): path=static/'fonts'/p.removeprefix('/inbox/fonts/')
@@ -60,6 +80,16 @@ class Handler(BaseHTTPRequestHandler):
   self.send_response(200); self.send_header('Content-Type','application/json'); self.end_headers(); self.wfile.write(json.dumps(data).encode())
  def do_POST(self):
   body=json.loads(self.rfile.read(int(self.headers.get('Content-Length',0))) or '{}')
+  if self.path.startswith('/api/drafts/') and self.path.endswith('/queue-send'):
+   existing=next((j for j in preview_jobs if j['request_key']==body['request_key']),None)
+   if existing:return self.respond(dict(existing,server_now=datetime.now(timezone.utc).isoformat()))
+   moment=datetime.now(timezone.utc)
+   job=dict(id=str(uuid4()),draft_id=int(self.path.split('/')[3]),request_key=body['request_key'],text=body['text'],from_address='sales@example.test',to_address='customer@example.test',subject='Synthetic preview only',status='queued',problem=None,provider_message_id=None,due_at=(moment+timedelta(seconds=10)).isoformat(),created_at=moment.isoformat())
+   preview_jobs.append(job);return self.respond(dict(job,server_now=moment.isoformat()))
+  if self.path.startswith('/api/outbox/') and self.path.endswith('/undo'):
+   job=next((j for j in preview_jobs if j['id']==self.path.split('/')[3]),None)
+   if job and job['status']=='queued':job['status']='cancelled';return self.respond(dict(job,server_now=datetime.now(timezone.utc).isoformat()))
+   self.send_error(409,'This synthetic queue entry is no longer pending');return
   if self.path=='/api/prices/match':
    result=[]
    for name in body.get('texts',[]):

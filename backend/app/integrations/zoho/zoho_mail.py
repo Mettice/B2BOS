@@ -8,6 +8,8 @@ ZOHO_SCOPES = [
     "ZohoMail.messages.READ"
     
 ]
+ZOHO_SCOPES.append("ZohoMail.folders.READ")
+ZOHO_SCOPES.append("ZohoMail.messages.CREATE")
 def generate_oauth_url():
     state = secrets.token_urlsafe(32)
 

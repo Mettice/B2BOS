@@ -125,3 +125,48 @@ def test_the_assistant_gets_the_list_price_and_may_use_it(monkeypatch):
 
 def test_an_unrelated_product_is_not_sent(monkeypatch):
     assert chat_service.find_prices("Hello", "Make it shorter") == []
+
+
+def test_generic_price_request_uses_email_context_and_fresh_list(monkeypatch):
+    result, sent=ask(monkeypatch, 'Use the current list price', 'Our price is EUR 0.85 per unit, EXW.')
+    assert sent['price_list'][0]['product']=='Olive Soap 100g'
+    assert sent['price_list'][0]['source']=='Current reference price list'
+    assert sent['price_list_status']['basis']=='net, EXW'
+    assert not result['warnings']
+
+
+def test_catalog_details_and_provenance_reach_the_assistant(monkeypatch):
+    class Matcher:
+        def look_up(self,*args,**kwargs):return {'carried':[],'similar':[]}
+    monkeypatch.setattr(chat_service,'build_matcher',lambda:Matcher())
+    monkeypatch.setattr(chat_service,'list_catalog_products',lambda:[{'id':7,'name':'Olive Soap 100g','category':'Soap','details':'24 pieces per case','page':4,'source':'catalog'}])
+    monkeypatch.setattr(chat_service,'get_catalog_info',lambda:{'name':'Synthetic catalog.pdf','uploaded_at':'2026-12-27','unread_pages':[9]})
+    result,sent=ask(monkeypatch,'Add its packing details','Packed in cases of 24 pieces.')
+    details=sent['catalog_context']
+    assert details['products'][0]['details']=='24 pieces per case'
+    assert details['products'][0]['page']==4
+    assert details['source']['unread_pages']==[9]
+    assert not result['warnings']
+
+
+def test_price_context_is_reloaded_after_a_price_change(monkeypatch):
+    product={'id':1,'category':'Soap','name':'Olive Soap 100g','units_per_case':12,'case_text':'','cases_per_pallet':50,'unit_price':0.85,'updated_at':'2026-12-26'}
+    monkeypatch.setattr(chat_service,'list_prices',lambda:[dict(product)])
+    _,first=ask(monkeypatch,'Use the list price')
+    product.update(unit_price=0.95,updated_at='2026-12-27')
+    _,second=ask(monkeypatch,'Use the list price')
+    assert first['price_list'][0]['eur_per_unit']=='0.85'
+    assert second['price_list'][0]['eur_per_unit']=='0.95'
+    assert second['price_list'][0]['updated_at']=='2026-12-27'
+
+
+def test_chat_receives_sourced_deal_facts(client,monkeypatch):
+    facts=[{'field':'destination','value':'Milan','quote':'Please deliver to Milan','received_at':'2026-12-27'}]
+    monkeypatch.setattr(inbox,'get_facts_with_dates',lambda *_:facts)
+    captured={}
+    async def answer(**arguments):
+        captured.update(arguments)
+        return {'answer':'Done','reply':None,'warnings':[]}
+    monkeypatch.setattr(inbox,'ask_assistant',answer)
+    assert client.post('/api/drafts/2/chat',json={'message':'Check delivery details','reply':'Hello'}).status_code==200
+    assert captured['facts']==facts

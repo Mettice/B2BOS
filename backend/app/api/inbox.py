@@ -33,6 +33,9 @@ from app.services.fact_extractor import quote_is_in
 from app.services.follow_up_service import other_side
 from app.services.message_direction import get_company_addresses
 from app.services.sync_scheduler import get_sync_status
+from app.services.mailbox_folders import get_mailbox_snapshots, get_folder_message
+from app.integrations.zoho.email_service import fetch_email_content
+from app.services.email_parser import clean_email_body
 
 
 logger = logging.getLogger(__name__)
@@ -224,6 +227,20 @@ def get_other_threads() -> list[dict]:
     ]
 
 
+@router.get("/api/mailbox")
+def mailbox_folders():
+    return get_mailbox_snapshots()
+
+
+@router.get("/api/mailbox/{account_id}/{folder_id}/{message_id}")
+async def mailbox_message(account_id: str, folder_id: str, message_id: str):
+    message = get_folder_message(account_id, folder_id, message_id)
+    if message is None:
+        raise HTTPException(404, "Refresh folders to find this message.")
+    content = await fetch_email_content(account_id, message_id, folder_id)
+    return {**message, "body": clean_email_body(content)}
+
+
 @router.get("/api/threads/{account_id}/{thread_id}")
 def get_thread(account_id: str, thread_id: str) -> list[dict]:
     """The emails of one conversation, to read only."""
@@ -339,7 +356,8 @@ async def chat(draft_id: int, body: ChatRequest) -> dict:
             reply=body.reply,
             noticed=[*draft.warnings, *draft.points_to_check],
             history=[turn.model_dump() for turn in body.history],
-            request=body.message
+            request=body.message,
+            facts=get_facts_with_dates(draft.account_id, draft.thread_id)
         )
 
     except Exception as exc:

@@ -30,6 +30,14 @@ class ZohoToken(Base):
 
 
 
+class MailboxSnapshot(Base):
+    __tablename__ = "mailbox_snapshots"
+    account_id = Column(String, primary_key=True)
+    folders = Column(JSON, nullable=False, default=list)
+    problem = Column(Text, nullable=True)
+    refreshed_at = Column(DateTime, nullable=True)
+
+
 class Email(Base):
     __tablename__ = "emails"
 
@@ -203,6 +211,29 @@ class ReplyDraftRecord(Base):
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         nullable=False
     )
+
+
+class OutboxJob(Base):
+    __tablename__ = "outbox_jobs"
+    id = Column(String, primary_key=True)
+    request_key = Column(String, unique=True, nullable=False)
+    draft_id = Column(Integer, nullable=False, index=True)
+    actor = Column(String, nullable=False)
+    account_id = Column(String, nullable=False)
+    thread_id = Column(String, nullable=False)
+    expected_message_id = Column(String, nullable=False)
+    reply_message_id = Column(String, nullable=False)
+    from_address = Column(String, nullable=False)
+    to_address = Column(String, nullable=False)
+    subject = Column(Text, nullable=False)
+    text = Column(Text, nullable=False)
+    status = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False)
+    due_at = Column(DateTime, nullable=False, index=True)
+    attempted_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    provider_message_id = Column(String, nullable=True)
+    problem = Column(Text, nullable=True)
 
 
 class PriceRecord(Base):

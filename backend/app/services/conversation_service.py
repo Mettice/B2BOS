@@ -4,7 +4,7 @@ from collections import Counter
 
 from app.core.config import settings
 from app.db.database import SessionLocal
-from app.db.models import Email
+from app.db.models import Email, MailboxSnapshot
 from app.repositories.conversation_repository import (
     get_conversation_state,
     save_conversation_state
@@ -35,9 +35,12 @@ _threads_lock = asyncio.Lock()
 def load_conversation(account_id: str, thread_id: str) -> list[dict]:
     """Return the saved messages of a thread, oldest first."""
     with SessionLocal() as db:
+        snapshot = db.get(MailboxSnapshot, account_id)
+        excluded = [f['id'] for f in (snapshot.folders if snapshot else []) if f.get('provider_type', f['type']) in {'drafts','trash','spam','templates','outbox'}]
         emails = db.query(Email).filter(
             Email.account_id == account_id,
-            Email.thread_id == thread_id
+            Email.thread_id == thread_id,
+            Email.folder_id.notin_(excluded)
         ).order_by(Email.received_at, Email.id).all()
 
     files = get_thread_attachments(account_id, thread_id)

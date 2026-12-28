@@ -95,7 +95,7 @@ def reopen_draft(draft_id: int) -> bool:
     with SessionLocal() as db:
         draft = db.get(ReplyDraftRecord, draft_id)
 
-        if draft is None or draft.status == "waiting":
+        if draft is None or draft.status in {"waiting", "queued", "send_unknown"}:
             return False
 
         newest = db.query(ReplyDraftRecord.id).filter_by(
@@ -152,12 +152,16 @@ def list_other_threads(limit: int = 200) -> list[dict]:
     threads: dict[tuple[str, str], dict] = {}
 
     with SessionLocal() as db:
+        from app.db.models import MailboxSnapshot
+        excluded={(a.account_id,f['id']) for a in db.query(MailboxSnapshot).all() for f in a.folders if f.get('provider_type', f['type']) in {'sent','drafts','trash','spam','templates','outbox'}}
         rows = db.query(
             Email.account_id, Email.thread_id, Email.sender,
-            Email.recipient, Email.subject, Email.received_at
+            Email.recipient, Email.subject, Email.received_at, Email.folder_id
         ).order_by(Email.received_at.desc(), Email.id.desc())
 
         for row in rows:
+            if (row.account_id,row.folder_id) in excluded:
+                continue
             key = (row.account_id, row.thread_id)
 
             if key in business or key in threads:
