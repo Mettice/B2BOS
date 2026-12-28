@@ -35,3 +35,19 @@ class ReplyDraft(BaseModel):
     draft: str = Field(
         description="The reply, in the language of their last message"
     )
+
+
+class FollowUp(BaseModel):
+    needed: bool = Field(
+        description="True only when we are still waiting for their answer"
+    )
+    contact_type: ContactType
+    customer_wants: str = Field(
+        description="One or two sentences, in English"
+    )
+    points_to_check: list[str] = Field(
+        description="At most two, in English"
+    )
+    draft: str = Field(
+        description="The reminder in their language, empty when not needed"
+    )

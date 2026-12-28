@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timezone
 from app.services.conversation_service import understand_all_threads
 from app.services.draft_service import update_all_drafts
+from app.services.follow_up_service import update_all_follow_ups
 
 from app.core.config import settings
 from app.db.database import SessionLocal
@@ -57,6 +58,9 @@ async def _sync_all_accounts() -> dict:
                 account_id
             )
             results[account_id]["drafts"] = await update_all_drafts(
+                account_id
+            )
+            results[account_id]["reminders"] = await update_all_follow_ups(
                 account_id
             )
             logger.info("Email sync for %s: %s", account_id, results[account_id])

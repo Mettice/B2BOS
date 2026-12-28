@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.core.config import settings
 from app.integrations.zoho.attachment_service import fetch_attachment
 from app.repositories.attachment_repository import get_attachment
+from app.repositories.catalog_repository import get_catalog_info
 from app.repositories.deal_fact_repository import get_facts_with_dates
 from app.repositories.draft_repository import (
     count_work,
@@ -19,14 +20,18 @@ from app.repositories.draft_repository import (
     get_waiting_draft,
     list_business_threads,
     list_handled_drafts,
+    list_other_threads,
     list_waiting_drafts,
     reopen_draft
 )
+from app.services.catalog_service import build_matcher, find_gaps
 from app.services.chat_service import ask_assistant
 from app.services.conversation_service import load_conversation
 from app.services.deal_summary import build_deal_note
 from app.services.draft_service import explain_problem, get_status
 from app.services.fact_extractor import quote_is_in
+from app.services.follow_up_service import other_side
+from app.services.message_direction import get_company_addresses
 from app.services.sync_scheduler import get_sync_status
 
 
@@ -125,6 +130,7 @@ def font(name: str):
 @router.get("/api/drafts")
 def get_drafts() -> list[dict]:
     result = []
+    matcher = build_matcher()
 
     for draft in list_waiting_drafts():
         conversation = load_conversation(draft.account_id, draft.thread_id)
@@ -134,7 +140,11 @@ def get_drafts() -> list[dict]:
 
         result.append({
             "id": draft.id,
-            "contact": latest["sender"],
+            "account_id": draft.account_id,
+            "thread_id": draft.thread_id,
+            "contact": other_side(conversation),
+            # A reminder follows our own last email, a reply follows theirs.
+            "follow_up": latest["direction"] == "outbound",
             "recipient": latest["recipient"],
             "subject": latest["subject"],
             "waiting_since": latest["received_at"],
@@ -149,6 +159,11 @@ def get_drafts() -> list[dict]:
             "written_at": str(draft.created_at),
             "fact_count": len(facts),
             "deal_note": build_deal_note(facts),
+            # Looked up each time, so an added product counts at once.
+            "not_in_catalog": (
+                [] if draft.contact_type == "supplier"
+                else find_gaps(facts, matcher)
+            ),
             "conversation": _messages_for_page(conversation)
         })
 
@@ -177,6 +192,7 @@ def get_conversations() -> list[dict]:
         )
 
         result.append({
+            "thread_id": thread_id,
             "contact": other_side,
             "subject": latest["subject"],
             "last_at": latest["received_at"],
@@ -185,6 +201,40 @@ def get_conversations() -> list[dict]:
         })
 
     return sorted(result, key=lambda item: item["last_at"], reverse=True)
+
+
+@router.get("/api/other")
+def get_other_threads() -> list[dict]:
+    """Newsletters, notifications and other mail that is not a deal."""
+    ours = get_company_addresses()
+
+    return [
+        {
+            "account_id": thread["account_id"],
+            "thread_id": thread["thread_id"],
+            "contact": (
+                thread["recipient"] or thread["sender"]
+                if (thread["sender"] or "").lower() in ours
+                else thread["sender"]
+            ),
+            "subject": thread["subject"],
+            "last_at": thread["last_at"]
+        }
+        for thread in list_other_threads()
+    ]
+
+
+@router.get("/api/threads/{account_id}/{thread_id}")
+def get_thread(account_id: str, thread_id: str) -> list[dict]:
+    """The emails of one conversation, to read only."""
+    conversation = load_conversation(account_id, thread_id)
+
+    if not conversation:
+        raise HTTPException(
+            status_code=404, detail="There is nothing to show for this email"
+        )
+
+    return _messages_for_page(conversation)
 
 
 def _file_or_404(attachment_id: int) -> dict:
@@ -228,7 +278,8 @@ def status() -> dict:
         **get_sync_status(),
         "app_name": settings.APP_NAME,
         "company_name": settings.COMPANY_NAME,
-        "work": count_work()
+        "work": count_work(),
+        "has_catalog": get_catalog_info() is not None
     }
 
 
@@ -257,7 +308,8 @@ def get_handled() -> list[dict]:
 
         result.append({
             "id": draft.id,
-            "contact": question["sender"],
+            "contact": other_side(conversation),
+            "follow_up": question["direction"] == "outbound",
             "subject": question["subject"],
             "status": draft.status,
             "handled_at": str(draft.handled_at),

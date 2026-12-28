@@ -2,6 +2,8 @@
 
 Run from backend/:  python -m pytest tests/test_inbox.py
 """
+from datetime import datetime
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,7 +12,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api import inbox
-from app.db.models import Base, ReplyDraftRecord
+from app.db.models import (
+    Base,
+    ConversationStateRecord,
+    Email,
+    ReplyDraftRecord
+)
 from app.repositories import draft_repository
 
 
@@ -42,6 +49,8 @@ def client(monkeypatch):
 
     monkeypatch.setattr(inbox, "get_facts_with_dates", lambda *_: [])
     monkeypatch.setattr(inbox, "get_status", lambda: {})
+    monkeypatch.setattr(inbox, "build_matcher", lambda: None)
+    monkeypatch.setattr(inbox, "get_catalog_info", lambda: None)
     monkeypatch.setattr(inbox, "get_sync_status", lambda: {})
 
     with factory() as db:
@@ -112,6 +121,36 @@ def test_handled_replies_show_whether_the_draft_was_changed(client):
 
 def test_the_status_counts_the_work(client):
     assert client.get("/api/status").json()["work"]["emails"] == 0
+
+
+def test_other_mail_leaves_out_the_deals(client):
+    with draft_repository.SessionLocal() as db:
+        for number, thread in enumerate(["deal", "news", "news"]):
+            db.add(Email(
+                account_id="a", message_id=str(number), folder_id="f",
+                thread_id=thread, sender="x@example.com",
+                recipient="a@example.com", subject=f"Mail {number}",
+                body="b", message_text="b",
+                received_at=datetime(2026, 1, 1 + number)
+            ))
+        db.add(ConversationStateRecord(
+            account_id="a", thread_id="deal", last_message_id="0", state={},
+            model_used="m"
+        ))
+        db.commit()
+
+    other = client.get("/api/other").json()
+
+    assert [(o["thread_id"], o["subject"]) for o in other] == [
+        ("news", "Mail 2")
+    ]
+
+
+def test_a_conversation_can_be_read(client, monkeypatch):
+    assert client.get("/api/threads/a/t").json()[0]["body"] == "Price?"
+
+    monkeypatch.setattr(inbox, "load_conversation", lambda *_: [])
+    assert client.get("/api/threads/a/t").status_code == 404
 
 
 def test_only_known_fonts_are_served(client):

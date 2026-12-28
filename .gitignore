@@ -50,3 +50,8 @@ tmp/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Catalogs and customer files
+*.pdf
+*.xlsx
+*.xls

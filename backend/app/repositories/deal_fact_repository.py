@@ -67,6 +67,8 @@ def get_facts_with_dates(account_id: str, thread_id: str) -> list[dict]:
             "field": fact.field,
             "product": fact.product,
             "value": fact.value,
+            "amount": fact.amount,
+            "unit": fact.unit,
             "stated_by": fact.stated_by,
             "quote": fact.quote,
             "received_at": str(received_at)

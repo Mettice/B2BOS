@@ -10,6 +10,7 @@ from sqlalchemy import Boolean, ForeignKey, JSON, Float
 from sqlalchemy import (
     Column,
     Integer,
+    LargeBinary,
     String,
     Text,
     DateTime,
@@ -267,3 +268,43 @@ class AttachmentCheck(Base):
     email_id = Column(Integer, ForeignKey("emails.id"), primary_key=True)
     attempts = Column(Integer, nullable=False)
     done = Column(Boolean, nullable=False)
+
+
+class DealOutcomeRecord(Base):
+    """Won or lost, decided by a person. The other stages are worked out."""
+    __tablename__ = "deal_outcomes"
+
+    account_id = Column(String, primary_key=True)
+    thread_id = Column(String, primary_key=True)
+    outcome = Column(String, nullable=False)
+    decided_at = Column(DateTime, nullable=False)
+
+
+class CatalogRecord(Base):
+    """The uploaded catalog. There is at most one."""
+    __tablename__ = "catalog"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)
+
+    # Kept here and not in a folder, so it cannot end up on GitHub.
+    content = Column(LargeBinary, nullable=False)
+    pages = Column(Integer, nullable=False)
+    unread_pages = Column(JSON, nullable=False)
+    empty_pages = Column(JSON, nullable=False)
+    left_out = Column(Integer, nullable=False)
+    uploaded_at = Column(DateTime, nullable=False)
+
+
+class CatalogProductRecord(Base):
+    __tablename__ = "catalog_products"
+
+    id = Column(Integer, primary_key=True)
+    category = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    details = Column(Text, nullable=False)
+    page = Column(Integer, nullable=True)
+
+    # "file": read from the catalog. "added": added by a person.
+    # "ignored": a request the person does not want to see again.
+    source = Column(String, nullable=False)

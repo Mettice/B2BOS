@@ -14,6 +14,8 @@ from app.db.models import EmailClassificationRecord
 import asyncio
 from contextlib import asynccontextmanager
 from app.api.auth import add_login
+from app.api.catalog import router as catalog_router
+from app.api.deals import router as deals_router
 from app.api.inbox import router as inbox_router
 from app.api.prices import router as prices_router
 from app.services.message_direction import check_company_addresses
@@ -63,6 +65,8 @@ app.add_middleware(
 
 app.include_router(inbox_router)
 app.include_router(prices_router)
+app.include_router(deals_router)
+app.include_router(catalog_router)
 
 
 @app.get('/')

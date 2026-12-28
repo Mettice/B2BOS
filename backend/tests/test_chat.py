@@ -16,6 +16,7 @@ from tests.test_inbox import client  # noqa: F401
 
 @pytest.fixture(autouse=True)
 def price_list(monkeypatch):
+    monkeypatch.setattr(chat_service, "build_matcher", lambda: None)
     monkeypatch.setattr(chat_service, "list_prices", lambda: [{
         "id": 1, "category": "Soap", "name": "Olive Soap 100g",
         "units_per_case": 12, "case_text": "", "cases_per_pallet": 50,

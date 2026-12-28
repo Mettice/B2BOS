@@ -16,6 +16,7 @@ from app.services.attachment_service import (
     conversation_for_claude,
     text_with_files
 )
+from app.services.catalog_service import build_matcher
 from app.services.draft_service import find_new_numbers
 from app.services.price_matcher import PriceMatcher, with_totals
 
@@ -47,6 +48,15 @@ WHEN THEY ASK FOR A CHANGE
   say in one sentence what worries you.
 - Say in one sentence what you changed. Do not repeat the reply.
 
+FORMATTING
+- The reply can hold **bold**, *italic*, list lines that start with
+  "- ", and a table. Every table line starts and ends with "|" and the
+  first one holds the headings. Keep these marks. Use them in other
+  places only when the person asks.
+- A price table has exactly three columns: product, quantity, price.
+  Write a price with its currency and what it is for, such as
+  "EUR 10.00/case". The page adds the totals itself: never write one.
+
 PRICE LIST
 - "price_list" holds the products from our reference list that may fit
   this conversation, not the whole list. Prices are in EUR, net, EXW.
@@ -59,6 +69,13 @@ PRICE LIST
   list price does not include delivery.
 - The list is a reference. A price the person gives always wins.
 
+CATALOG
+- "catalog_search" is there when we have a catalog. It shows what fits
+  the person's request: "carried" fits, "similar" is close. It is a
+  simple search: when it finds nothing, say that you found nothing in the
+  catalog, not that we don't have it.
+- Being in the catalog does not mean that it is in stock.
+
 WHEN THEY ASK A QUESTION
 - Leave the reply unchanged. Answer from the conversation in a few
   sentences, and say who stated what.
@@ -68,7 +85,7 @@ WHEN THEY ASK A QUESTION
   "not_read" was not read, and a "shortened" one only in part: say so.
 
 You cannot send emails. If they ask you to, tell them to use the
-buttons on the page. Write plain text, without markdown.
+buttons on the page. Write your answer to the person as plain text.
 """
 
 
@@ -103,6 +120,8 @@ async def ask_assistant(
     request: str
 ) -> dict:
     price_list = find_prices(reply, request)
+    matcher = build_matcher()
+    catalog = matcher.look_up(request, limit=10) if matcher else None
 
     response = await client.messages.parse(
         model=settings.ANTHROPIC_DRAFT_MODEL,
@@ -120,6 +139,7 @@ async def ask_assistant(
                         "reply_now": reply,
                         "noticed_earlier": noticed,
                         "price_list": price_list,
+                        **({"catalog_search": catalog} if catalog else {}),
                         "chat_so_far": history,
                         "request": request
                     },
@@ -152,7 +172,8 @@ async def ask_assistant(
         {"subject": "", "body": text}
         for text in [
             reply, request, *said_by_person,
-            *[" ".join(map(str, row.values())) for row in price_list]
+            *[" ".join(map(str, row.values())) for row in price_list],
+            *(catalog["carried"] + catalog["similar"] if catalog else [])
         ]
     ]
 

@@ -24,7 +24,8 @@ def save_draft(
     answers_message_id: str,
     result: ReplyDraft,
     warnings: list[str],
-    model_used: str
+    model_used: str,
+    status: str = "waiting"
 ) -> None:
     """Save a draft. It replaces a waiting one, which is now out of date."""
     with SessionLocal() as db:
@@ -40,6 +41,7 @@ def save_draft(
             answers_message_id=answers_message_id,
             warnings=warnings,
             model_used=model_used,
+            status=status,
             **result.model_dump(mode="json")
         ))
         db.commit()
@@ -116,8 +118,20 @@ def list_handled_drafts(limit: int = 100) -> list[ReplyDraftRecord]:
     """Closed drafts, the most recent first."""
     with SessionLocal() as db:
         return db.query(ReplyDraftRecord).filter(
-            ReplyDraftRecord.status != "waiting"
+            ReplyDraftRecord.status.in_(("sent", "dismissed"))
         ).order_by(ReplyDraftRecord.handled_at.desc()).limit(limit).all()
+
+
+def has_newer_email_from(
+    account_id: str, address: str, moment: str
+) -> bool:
+    """True when this person wrote after the moment, in any thread."""
+    with SessionLocal() as db:
+        return db.query(Email.id).filter(
+            Email.account_id == account_id,
+            func.lower(Email.sender) == address.lower(),
+            Email.received_at > datetime.fromisoformat(moment)
+        ).first() is not None
 
 
 def list_business_threads() -> list[tuple[str, str]]:
@@ -130,6 +144,38 @@ def list_business_threads() -> list[tuple[str, str]]:
                 ConversationStateRecord.thread_id
             )
         ]
+
+
+def list_other_threads(limit: int = 200) -> list[dict]:
+    """The latest email of every thread that is not business."""
+    business = set(list_business_threads())
+    threads: dict[tuple[str, str], dict] = {}
+
+    with SessionLocal() as db:
+        rows = db.query(
+            Email.account_id, Email.thread_id, Email.sender,
+            Email.recipient, Email.subject, Email.received_at
+        ).order_by(Email.received_at.desc(), Email.id.desc())
+
+        for row in rows:
+            key = (row.account_id, row.thread_id)
+
+            if key in business or key in threads:
+                continue
+
+            if len(threads) == limit:
+                break
+
+            threads[key] = {
+                "account_id": row.account_id,
+                "thread_id": row.thread_id,
+                "sender": row.sender,
+                "recipient": row.recipient,
+                "subject": row.subject,
+                "last_at": str(row.received_at)
+            }
+
+    return list(threads.values())
 
 
 def count_work() -> dict:

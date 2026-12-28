@@ -21,6 +21,7 @@ from app.services.attachment_service import (
     conversation_for_claude,
     text_with_files
 )
+from app.services.catalog_service import catalog_text, check_catalog
 from app.services.conversation_service import load_conversation
 
 
@@ -71,6 +72,27 @@ THE DRAFT
 - Start with a greeting. End with a closing line such as "Best
   regards", without a name or signature.
 
+OUR CATALOG
+"catalog" is only there when we have one. "asked" lists the products the
+customer named and what a search found: "carried" are products of ours
+that fit, "similar" are close, such as another size.
+- Carried: you may say that we carry it. Never say that it is in stock or
+  available now: the catalog does not say so.
+- Only similar: say which of our products comes close, by its exact name,
+  and ask if it suits them. Do not present it as what they asked for.
+- Nothing found: say that it is not in our current catalog and that we
+  will check if we can source it. Do not promise it, and leave no price
+  blank for it. Ask for the quantity if they did not give it.
+- The search is simple. It can miss a general word, such as "drinks", or
+  a word in another language. In that case do not say that we don't have
+  it, but ask which products they need.
+- We send the catalog to someone who asks for it, or who writes for the
+  first time without naming products. Then say that our catalog is
+  attached, and ask which products, how many and where to. Do not do this
+  when we already sent it in this conversation, or when they only need an
+  answer about certain products.
+- Without "catalog", never write that a catalog is attached.
+
 CONTACT TYPE
 - buyer: they want to buy from us. supplier: they want to sell to us
   or present their products. other: anything else.
@@ -118,7 +140,9 @@ def find_new_numbers(draft: str, conversation: list[dict]) -> list[str]:
     return sorted(_numbers(text) - known)
 
 
-async def write_draft(conversation: list[dict]) -> ReplyDraft:
+async def write_draft(
+    conversation: list[dict], catalog: dict | None = None
+) -> ReplyDraft:
     messages = conversation_for_claude(conversation)
 
     response = await client.messages.parse(
@@ -131,7 +155,8 @@ async def write_draft(conversation: list[dict]) -> ReplyDraft:
                 "content": json.dumps(
                     {
                         "today": datetime.now().strftime("%A %d %B %Y"),
-                        "conversation": messages
+                        "conversation": messages,
+                        **({"catalog": catalog} if catalog else {})
                     },
                     ensure_ascii=False
                 )
@@ -173,11 +198,17 @@ async def update_draft(account_id: str, thread_id: str) -> str:
     conversation = load_conversation(account_id, thread_id)
     latest = conversation[-1]
 
-    if latest["direction"] != "inbound":
-        discard_waiting_draft(account_id, thread_id)
-        return "no_reply_needed"
-
     existing = get_latest_draft(account_id, thread_id)
+
+    if latest["direction"] != "inbound":
+        # A waiting reminder belongs to our own last email: keep it.
+        if (
+            existing
+            and existing.answers_message_id != latest["message_id"]
+        ):
+            discard_waiting_draft(account_id, thread_id)
+
+        return "no_reply_needed"
 
     if (
         existing
@@ -190,8 +221,12 @@ async def update_draft(account_id: str, thread_id: str) -> str:
     if get_unchecked_emails(account_id, thread_id):
         return "waiting_for_files"
 
-    result = await write_draft(conversation)
-    new_numbers = find_new_numbers(result.draft, conversation)
+    catalog = check_catalog(account_id, thread_id)
+    result = await write_draft(conversation, catalog)
+    new_numbers = find_new_numbers(
+        result.draft,
+        [*conversation, {"subject": "", "body": catalog_text(catalog)}]
+    )
 
     save_draft(
         account_id=account_id,
