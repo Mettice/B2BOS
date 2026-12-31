@@ -1,15 +1,9 @@
-import os
+from app.core.workspace import current
 from email.utils import getaddresses
 
 
 def get_company_addresses():
-    return {
-        address.strip().lower()
-        for address in os.getenv(
-            "COMPANY_EMAIL_ADDRESSES", ""
-        ).split(",")
-        if address.strip()
-    }
+    return set(current().addresses)
 
 
 def check_company_addresses() -> None:

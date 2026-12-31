@@ -1,5 +1,6 @@
 """The catalog in use: reading a new one, and checking what we carry."""
 import asyncio
+from app.core.workspace import runtime
 import logging
 
 from app.repositories.catalog_repository import (
@@ -28,39 +29,34 @@ logger = logging.getLogger(__name__)
 MAX_ASKED = 40
 
 # One reading at a time. Until it is finished the old catalog is used.
-_reading: dict | None = None
-_problem = ""
-_task: asyncio.Task | None = None
 
 
 def get_reading() -> dict:
-    return {"reading": _reading, "problem": _problem}
+    return {"reading": runtime().reading, "problem": runtime().catalog_problem}
 
 
 async def start_reading(name: str, content: bytes) -> None:
-    global _reading, _problem, _task
 
-    if _reading:
+    if runtime().reading:
         raise CatalogError("A catalog is being read right now")
 
-    _reading, _problem = {"done": 0, "pages": 0}, ""
+    runtime().reading, runtime().catalog_problem = {"done": 0, "pages": 0}, ""
 
     try:
         # Opening a large PDF takes seconds: do not block the app with it.
         pages = await asyncio.to_thread(open_catalog, content)
     except BaseException:
-        _reading = None
+        runtime().reading = None
         raise
 
-    _reading = {"done": 0, "pages": len(pages)}
-    _task = asyncio.create_task(_read(name, content, pages))
+    runtime().reading = {"done": 0, "pages": len(pages)}
+    runtime().catalog_task = asyncio.create_task(_read(name, content, pages))
 
 
 async def _read(name: str, content: bytes, pages: list) -> None:
-    global _reading, _problem
 
     def progress(done: int) -> None:
-        _reading["done"] = done
+        runtime().reading["done"] = done
 
     try:
         result = await read_pages(pages, progress)
@@ -69,15 +65,15 @@ async def _read(name: str, content: bytes, pages: list) -> None:
             result.unread_pages, result.empty_pages, result.left_out
         )
     except CatalogError as exc:
-        _problem = str(exc)
+        runtime().catalog_problem = str(exc)
     except Exception as exc:
         # The import is here because the draft service uses this module.
         from app.services.draft_service import explain_problem
 
-        _problem = explain_problem(exc)
-        logger.error("Catalog not read: %s", _problem)
+        runtime().catalog_problem = explain_problem(exc)
+        logger.error("Catalog not read: %s", runtime().catalog_problem)
     finally:
-        _reading = None
+        runtime().reading = None
 
 
 def build_matcher() -> CatalogMatcher | None:

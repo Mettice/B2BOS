@@ -1,6 +1,7 @@
 import json
 from anthropic import AsyncAnthropic
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.schemas.conversation import ConversationUnderstanding
 
 
@@ -255,6 +256,7 @@ async def extract_email_requirements(
         ],
         output_format=ConversationUnderstanding
     )
+    await record_ai_usage("email", response)
 
     if response.stop_reason == "max_tokens":
         raise ValueError(

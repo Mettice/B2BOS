@@ -9,6 +9,14 @@ load_dotenv(Path(__file__).resolve().parents[3] / ".env.local", override=False)
 
 
 class Settings:
+    @property
+    def public_signup_enabled(self):
+        # New mailboxes can incur shared sync and AI costs. Enable explicitly.
+        return os.getenv("PUBLIC_SIGNUP_ENABLED", "false").strip().lower() == "true" and all((
+            self.ZOHO_ACCOUNTS_URL, self.ZOHO_API_BASE_URL, self.ZOHO_REDIRECT_URI,
+            self.ZOHO_CLIENT_ID, self.ZOHO_CLIENT_SECRET,
+        ))
+
     ZOHO_CLIENT_ID = os.getenv("ZOHO_CLIENT_ID")
     ZOHO_CLIENT_SECRET = os.getenv("ZOHO_CLIENT_SECRET")
     ZOHO_REDIRECT_URI = os.getenv("ZOHO_REDIRECT_URI")

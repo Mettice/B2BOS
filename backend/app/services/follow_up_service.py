@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from anthropic import AsyncAnthropic
 
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.repositories.deal_outcome_repository import get_outcomes
 from app.repositories.draft_repository import (
     discard_waiting_draft,
@@ -156,6 +157,7 @@ async def write_follow_up(conversation: list[dict]) -> FollowUp:
         ],
         output_format=FollowUp
     )
+    await record_ai_usage("follow_up", response)
 
     if response.stop_reason == "max_tokens" or response.parsed_output is None:
         raise ValueError(f"No complete reminder: {response.stop_reason}")
@@ -198,7 +200,7 @@ async def update_follow_up(
     return "written" if needed else "not_needed"
 
 
-async def update_all_follow_ups(account_id: str) -> dict:
+async def update_all_follow_ups(account_id: str, index=None) -> dict:
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     outcomes = get_outcomes()
     summary = Counter()
@@ -208,7 +210,8 @@ async def update_all_follow_ups(account_id: str) -> dict:
         if account != account_id:
             continue
 
-        conversation = load_conversation(account, thread_id)
+        conversation = (index.headers.get(thread_id) if index is not None
+                        else load_conversation(account, thread_id))
 
         if not conversation or conversation[-1]["direction"] != "outbound":
             continue
@@ -228,6 +231,13 @@ async def update_all_follow_ups(account_id: str) -> dict:
 
     for _, thread_id, conversation in due[:MAX_PER_RUN]:
         try:
+            if index is not None:
+                # Only fetch text for reminders that are actually due. A reply
+                # arriving during this run invalidates the earlier decision.
+                full = load_conversation(account_id, thread_id)
+                if not full or full[-1]["message_id"] != conversation[-1]["message_id"]:
+                    continue
+                conversation = full
             summary[await update_follow_up(
                 account_id, thread_id, conversation
             )] += 1

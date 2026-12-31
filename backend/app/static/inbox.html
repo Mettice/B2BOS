@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-scope="">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -514,6 +514,49 @@ body[data-view=focus] #talk-scroll:has(.draft:not([hidden])) {scrollbar-width:th
 <div id="toast" role="status" hidden><span id="toast-text"></span><button id="undo">Undo</button></div>
 
 <script>
+const deskScope = document.documentElement.dataset.scope;
+const dataPrefix = deskScope ? "desk:" + deskScope + ":" : "";
+const fileDatabaseName = dataPrefix + "tradeai-review-files";
+const preferenceKey = key => (key.startsWith("notes:") ? dataPrefix : "") + "review:" + key;
+const scopedLink = path => deskScope ? path + "?scope=" + deskScope : path;
+document.getElementById("catalog-file").href = scopedLink("/api/catalog/file");
+function clearDeskStorage() {
+  try {
+    for (const storage of [localStorage,sessionStorage]) {
+      Object.keys(storage).filter(k => dataPrefix && k.startsWith(dataPrefix)).forEach(k => storage.removeItem(k));
+    }
+    localStorage.setItem("desk:change", Date.now());
+  } catch {}
+}
+async function scopedFetch(url, options = {}) {
+  const headers = new Headers(options.headers);
+  if (deskScope) headers.set("X-Workspace-Scope",deskScope);
+  const response = await fetch(url,{...options,headers});
+  if (response.status === 409 && (await response.clone().json().catch(()=>({}))).scope_changed) {
+    location.replace("/inbox");
+    throw new Error("The workspace has changed.");
+  }
+  return response;
+}
+window.addEventListener("storage",e=>{ if(e.key==="desk:change") location.replace("/inbox"); });
+window.addEventListener("pageshow",e=>{ if(e.persisted) location.reload(); });
+function addCompanyLink(profile) {
+  const link = el("a");
+  link.id = "go-workspaces";
+  link.href = "/workspaces";
+  link.title = profile.workspace + " - " + profile.role;
+  link.setAttribute("aria-label", "Workspaces");
+  link.innerHTML = '<svg class="i" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21h20M4 21V4h10v17m0-12h6v12M8 8h2m-2 4h2m-2 4h2"/></svg>';
+  $("go-search").before(link);
+  const crumb = document.querySelector(".breadcrumb");
+  if (crumb) {
+    const name=el("a",profile.workspace);
+    name.href="/workspaces";
+    name.title="Switch workspace";
+    name.style.cssText="color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22vw;display:inline-block;vertical-align:bottom";
+    crumb.replaceChildren(name," ",el("b","/  Review Desk"));
+  }
+}
 const $ = id => document.getElementById(id);
 const BLANK = /\[[^\[\]]+\]/g, FREE = /^(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|proton|protonmail|gmx|web|orange|free|aol|msn|seznam)\./;
 let drafts = [], current = null, w = null, editing = false, copied = false, changed = new Set(), deals = [], picked = null, status = {}, busy = false, chatOpen = false, toastTimer;
@@ -530,7 +573,7 @@ function nameOf(address) {
 }
 
 async function call(url, options) {
-  const response = await fetch(url, options).catch(() => { throw new Error("The app isn't answering. Check that it is still running."); });
+  const response = await scopedFetch(url, options).catch(() => { throw new Error("The app isn't answering. Check that it is still running."); });
   if (response.status === 401) { location.replace("/login"); throw new Error("Please sign in again."); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That didn't work. Try again.");
@@ -542,10 +585,10 @@ const post = (url, body) => call(url, { method: "POST", headers: { "Content-Type
 const works = {};
 function workOn(d) {
   if (works[d.id]) return works[d.id];
-  let saved = null; try { saved = JSON.parse(localStorage.getItem("draft:" + d.id)); } catch {}
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(dataPrefix+"draft:" + d.id)); } catch {}
   return works[d.id] = { id: d.id, text: saved?.text ?? d.draft, values: saved?.values ?? {}, chat: saved?.chat ?? [], quote_prices: saved?.quote_prices ?? {}, waiting: false };
 }
-function remember(x = w) { try { localStorage.setItem("draft:" + x.id, JSON.stringify({ text: x.text, values: x.values, chat: x.chat, quote_prices: x.quote_prices || {} })); } catch {} }
+function remember(x = w) { try { localStorage.setItem(dataPrefix+"draft:" + x.id, JSON.stringify({ text: x.text, values: x.values, chat: x.chat, quote_prices: x.quote_prices || {} })); } catch {} }
 
 /* Blanks are numbered in the order they appear in the text. */
 function markup(x = w) { let n = 0; return x.text.split("\n").map(l => l.replace(BLANK, b => { const v = (x.values[n++] || "").trim() || b; return isRow(l) ? v.replace(/\s*\n\s*/g, " ").replace(/\|/g, "/") : v; })).join("\n"); }
@@ -700,7 +743,7 @@ function setText(text, values = {}, marked = new Set()) { w.text = text; w.value
 /* The app can't attach files yet, so a reply that promises the catalog says so. */
 const CATALOG = /catal|katal/i, ATTACHED = /attach|enclos|joint|joins|anbei|anhang|angeh\u00e4ng|beigef\u00fcgt|adjunt|allegat|za\u0142\u0105cz|bijlage|bijgevoegd|anexo/i;
 function mentionsCatalog() { return finalText().split(/\n|(?<=[.!?])\s/).some(x => CATALOG.test(x) && ATTACHED.test(x)); }
-function drawAttach() { const on = mentionsCatalog(), a = el("a", "Download it"); a.href = "/api/catalog/file"; a.download = ""; $("attach").hidden = !on; if (on) $("attach").replaceChildren(...(status.has_catalog ? ["This reply says the catalog is attached. ", a, " and add it to your email."] : ["This reply says the catalog is attached, but you haven't uploaded one."])); }
+function drawAttach() { const on = mentionsCatalog(), a = el("a", "Download it"); a.href = scopedLink("/api/catalog/file"); a.download = ""; $("attach").hidden = !on; if (on) $("attach").replaceChildren(...(status.has_catalog ? ["This reply says the catalog is attached. ", a, " and add it to your email."] : ["This reply says the catalog is attached, but you haven't uploaded one."])); }
 function drawActions(note) { drawAttach();
   const { total, left } = blanks(), off = busy || w.waiting;
   $("main").textContent = editing ? "Done editing" : "Edit"; $("main").disabled = off;
@@ -756,7 +799,7 @@ function files(m, noted) {
   const list = el("div", null, "files");
   list.append(...m.attachments.map(f => {
     const end = (f.name.match(/\.(\w{1,5})$/) || ["", "file"])[1].toLowerCase(), type = end === "pdf" ? "pdf" : /^(xls|xlsx|xlsm|csv)$/.test(end) ? "xls" : /^docx?$/.test(end) ? "doc" : /^(png|jpe?g|webp|gif)$/.test(end) ? "pic" : "";
-    const card = el("div", null, "file"), link = el("a"), info = el("span"), size = f.size >= 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1e3))} KB`; link.href = `/api/attachments/${f.id}/file`; link.title = "Download"; link.download = "";
+    const card = el("div", null, "file"), link = el("a"), info = el("span"), size = f.size >= 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1e3))} KB`; link.href = scopedLink(`/api/attachments/${f.id}/file`); link.title = "Download"; link.download = "";
     info.append(el("b", f.name), el("span", f.problem ? `Not read. ${f.problem}.` : f.from_scan ? `${size}, read from a picture` : `${size}, read`, `small ${f.problem ? "bad" : "soft"}`)); link.append(el("span", end.toUpperCase(), `kind ${type}`), info); card.append(link);
     const quotes = new Map(); if (noted) current.deal_note.forEach((box, i) => box.sources.forEach(s => { if (s.attachment_id === f.id) quotes.set(s.quote, new Set([...(quotes.get(s.quote) || []), i])); }));
     if (quotes.size) { const d = el("details"), ul = el("ul"); d.append(el("summary", `${many(quotes.size, "passage")} noted`), ul); quotes.forEach((boxes, q) => { const li = el("li"), k = el("mark", q); k.dataset.boxes = [...boxes].join(","); li.append(k, el("span", [...boxes].map(b => current.deal_note[b].name).join(", "), "tag")); ul.append(li); }); card.append(d); }
@@ -812,7 +855,7 @@ $("question").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isCo
 const TABS = [["mail-inbox", "Inbox"], ["mail-sent", "Sent"], ["mail-drafts", "Zoho drafts"], ["answer", "To answer"], ["buyers", "Buyers"], ["suppliers", "Suppliers"], ["quiet", "Gone quiet"], ["other", "Everything else"], ["done", "Done"]];
 let mailboxSnapshots=[];
 const folderKinds={'mail-inbox':'inbox','mail-sent':'sent','mail-drafts':'drafts'};
-let mailboxReadFilter='all';try{const saved=localStorage.getItem('review:mail-read-filter');if(['all','read','unread'].includes(saved))mailboxReadFilter=saved;}catch{}
+let mailboxReadFilter='all';try{const saved=localStorage.getItem(dataPrefix+'review:mail-read-filter');if(['all','read','unread'].includes(saved))mailboxReadFilter=saved;}catch{}
 const readState=message=>['read','unread'].includes(message?.read_state)?message.read_state:'unknown';
 const readLabels={read:'Read',unread:'Unread',unknown:'Read status unavailable'};
 function mailboxRows(name){return mailboxSnapshots.flatMap(account=>(account.folders||[]).filter(folder=>folder.type===folderKinds[name]).flatMap(folder=>(folder.messages||[]).map(message=>({account,folder,message}))));}
@@ -839,10 +882,10 @@ const EMPTY = { answer: ["Nobody is waiting for you.", "New emails are picked up
 function drawInbox() {
   for(const key of Object.keys(folderKinds))EMPTY[key]=['No messages shown in this folder.',mailboxSnapshots.some(a=>a.problem)?'Folder access needs attention. Check the notice above.':'Sync to refresh Zoho folders. AI reply drafts are listed under To answer.'];
   let folderNotice=$('folder-notice');if(!folderNotice){folderNotice=el('p',null,'folder-notice');folderNotice.id='folder-notice';$('tabs').parentElement.after(folderNotice);}
-  folderNotice.hidden=!folderKinds[tab];folderNotice.replaceChildren();if(folderKinds[tab]){const accounts=mailboxSnapshots.filter(a=>a.folders?.some(f=>f.type===folderKinds[tab])),partial=accounts.some(a=>a.folders.some(f=>f.type===folderKinds[tab]&&!f.complete));folderNotice.append(el('span',`${tab==='mail-drafts'?'Zoho mailbox drafts, not AI reply drafts. ':''}Read-only folder snapshot${partial?' · latest 500 messages per folder':''}. ${accounts.length?'Updated on the last folder sync.':'Sync to load your folders.'}`));const problem=mailboxSnapshots.find(a=>a.problem);if(problem){folderNotice.append(el('br'),el('span',problem.problem+' '));const connect=el('a','Reconnect Zoho');connect.href='/auth/zoho';folderNotice.append(connect);}}
+  folderNotice.hidden=!folderKinds[tab];folderNotice.replaceChildren();if(folderKinds[tab]){const accounts=mailboxSnapshots.filter(a=>a.folders?.some(f=>f.type===folderKinds[tab])),partial=accounts.some(a=>a.folders.some(f=>f.type===folderKinds[tab]&&!f.complete));folderNotice.append(el('span',`${tab==='mail-drafts'?'Zoho mailbox drafts, not AI reply drafts. ':''}Read-only folder snapshot${partial?' · latest 500 messages per folder':''}. ${accounts.length?'Updated on the last folder sync.':'Sync to load your folders.'}`));const problem=mailboxSnapshots.find(a=>a.problem);if(problem){folderNotice.append(el('br'),el('span',problem.problem+' '));const connect=el('a','Reconnect Zoho');connect.href=scopedLink('/auth/zoho');folderNotice.append(connect);}}
   if(tab==='mail-inbox'){
    const rows=mailboxRows(tab),tools=el('div',null,'mail-read-tools');tools.setAttribute('role','group');tools.setAttribute('aria-label','Filter Inbox by Zoho read status');
-   for(const [key,label]of [['all','All'],['unread','Unread'],['read','Read']]){const count=key==='all'?rows.length:rows.filter(row=>readState(row.message)===key).length,b=el('button',`${label} ${count}`);b.type='button';b.id='mail-filter-'+key;b.setAttribute('aria-pressed',String(mailboxReadFilter===key));b.onclick=()=>{mailboxReadFilter=key;try{localStorage.setItem('review:mail-read-filter',key);}catch{}lines=[];drawInbox();$('mail-filter-'+key).focus({preventScroll:true});};tools.append(b);}
+   for(const [key,label]of [['all','All'],['unread','Unread'],['read','Read']]){const count=key==='all'?rows.length:rows.filter(row=>readState(row.message)===key).length,b=el('button',`${label} ${count}`);b.type='button';b.id='mail-filter-'+key;b.setAttribute('aria-pressed',String(mailboxReadFilter===key));b.onclick=()=>{mailboxReadFilter=key;try{localStorage.setItem(dataPrefix+'review:mail-read-filter',key);}catch{}lines=[];drawInbox();$('mail-filter-'+key).focus({preventScroll:true});};tools.append(b);}
    const refresh=el('button','Refresh','read-refresh');refresh.type='button';refresh.setAttribute('aria-label','Refresh read status');refresh.title='Refresh folder metadata without AI processing';refresh.onclick=async()=>{refresh.disabled=true;refresh.textContent='Refreshing…';try{const snapshots=await post('/api/mailbox/refresh',{refresh:true});mailboxSnapshots=Array.isArray(snapshots)?snapshots:[];drawInbox();toast(mailboxSnapshots.some(account=>account.problem)?'Some folders could not refresh. Check the folder notice. No AI processing was run.':'Folder status refreshed. No AI classification or reply generation was run.');}catch(error){toast(error.message);refresh.disabled=false;refresh.textContent='Refresh';}};tools.append(refresh);folderNotice.append(tools);
    const unknown=rows.filter(row=>readState(row.message)==='unknown').length;folderNotice.append(el('small',`Read status is from Zoho’s last folder refresh. Opening here does not mark mail read.${unknown?` ${unknown} ${unknown===1?'message needs':'messages need'} a refresh to obtain read status.`:''}`,'read-state-help'));
    if(mailboxReadFilter!=='all')EMPTY['mail-inbox']=[`No ${mailboxReadFilter} messages in this snapshot.`,unknown?'Some read statuses are unavailable. Use Refresh read status.':'Use All to view the other messages.'];
@@ -899,12 +942,30 @@ async function readMailbox(account,folderId,messageId){
 function drawStatus() {
   const s = status, failed = s.without_draft > 0 && !s.writing && s.problem, ago = s.last_check ? Math.max(0, Math.round((Date.now() - date(s.last_check)) / 6e4)) : null;
   $("logo").title = s.app_name; $("logo").setAttribute("aria-label", s.app_name || "Inbox"); document.title = `${replies().length ? `(${replies().length}) ` : ""}${s.app_name}`; $("sync").classList.toggle("bad", !s.connected || !!s.mailbox_failed);
-  $("sync").textContent = !s.connected ? "No mailbox connected" : s.writing && s.without_draft ? `Writing ${many(s.without_draft, "reply", "replies")}` : s.checking ? "Checking the mailbox" : s.mailbox_failed ? "Mailbox not reached" : ago == null ? "Not synced yet" : `Synced ${ago < 1 ? "just now" : ago < 60 ? `${ago} min ago` : when(s.last_check)}`;
+  $("sync").textContent = !s.connected ? "No mailbox connected" : s.writing && s.without_draft ? `Writing ${many(s.without_draft, "reply", "replies")}` : s.checking ? "Checking the mailbox" : s.mailbox_failed ? "Mailbox not reached" : s.paused_for_usage ? "Automatic sync paused" : ago == null ? "Not synced yet" : `Synced ${ago < 1 ? "just now" : ago < 60 ? `${ago} min ago` : when(s.last_check)}`;
   $("notice").hidden = !failed; $("notice").textContent = failed ? `${many(s.without_draft, "conversation")} waiting without a reply, because writing it failed. ${s.problem}` : "";
 }
-let queueLoadVersion = 0;
-async function load() {
-  const version = ++queueLoadVersion, loaded = await Promise.all(["drafts", "status", "deals", "other", "handled", "mailbox"].map(x => call("/api/" + x))); if (version !== queueLoadVersion) return; [drafts, status, deals, other, done, mailboxSnapshots] = loaded;mailboxSnapshots=Array.isArray(mailboxSnapshots)?mailboxSnapshots:[]; drafts.forEach(d => d.deal_note.forEach(b => { if (b.name === "Goods") b.name = "Products"; })); drawStatus();
+let queueLoadVersion = 0, lastReviewMarker = null, lastFullLoad = 0;
+async function load(background = false) {
+  checkUsage();
+  const version = ++queueLoadVersion;
+  // Read before the lists. Any commit while loading will still trigger the next refresh.
+  const state = await call('/api/review-version').catch(() => null);
+  if (version !== queueLoadVersion) return;
+  const marker = state?.revision ? JSON.stringify(state) : null;
+  // Occasionally recheck for changes made by another process or a time-dependent count.
+  if (background && marker && marker === lastReviewMarker && Date.now()-lastFullLoad < 15*60000) {
+    drawStatus();
+    return;
+  }
+  const loaded = await Promise.all(["drafts", "status", "deals", "other", "handled", "mailbox"].map(x => call("/api/" + x)));
+  if (version !== queueLoadVersion) return;
+  [drafts, status, deals, other, done, mailboxSnapshots] = loaded;
+  mailboxSnapshots=Array.isArray(mailboxSnapshots)?mailboxSnapshots:[];
+  drafts.forEach(d => d.deal_note.forEach(b => { if (b.name === "Goods") b.name = "Products"; }));
+  lastReviewMarker = marker;
+  lastFullLoad = Date.now();
+  drawStatus();
   if (page === "inbox") { drawInbox(); findAllPrices(); } else if (page === "deal" && current) { const same = drafts.find(d => d.id === current.id); if (same) {
     current=same;
     if(document.body.dataset.view==='focus'){
@@ -1027,7 +1088,36 @@ document.addEventListener("pointerdown", e => { if (!$("menu").contains(e.target
 
 
 /* Signing out also clears the unfinished work kept in this browser, because it holds customer details. */
-call("/api/me").then(d => { $("me").textContent = d.email[0].toUpperCase(); $("me").onclick = () => menu($("me"), [d.email, { name: "Sign out", run: async () => { try { await post("/api/logout", {}); await clearReplyAttachments(); Object.keys(localStorage).filter(k => k === "stars" || k === "review:later" || k === "review:email-colors" || k.startsWith("draft:")).forEach(k => localStorage.removeItem(k)); location.replace("/login"); } catch (e) { toast(e.message); } } }, "Signing out clears unfinished changes to drafts in this browser."]); }).catch(() => {});
+let usageCheckedAt = 0, usageWarning = "";
+function addUsageLink() {
+  const link = el("a");
+  link.id = "go-usage";
+  link.href = "/usage";
+  link.title = "Usage";
+  link.setAttribute("aria-label", "Usage");
+  link.innerHTML = '<svg class="i" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 20h18M5 16v-6m7 6V4m7 12V8"/></svg>';
+  link.onclick = () => { try { sessionStorage.setItem(dataPrefix+"review:return", location.hash); } catch {} };
+  $("go-search").before(link);
+  checkUsage();
+}
+async function checkUsage() {
+  const link = $("go-usage");
+  if (!link || document.hidden || Date.now() - usageCheckedAt < 300000) return;
+  usageCheckedAt = Date.now();
+  const data = await call("/api/usage/alerts").catch(() => null);
+  if (!data) return;
+  const [name, metric] = (data.transfer?.percent || 0) >= (data.compute?.percent || 0)
+    ? ["transfer", data.transfer] : ["compute", data.compute];
+  const issue = ["stale", "unavailable"].includes(data.state);
+  const warning = data.paused ? "Automatic sync paused by the usage limit" :
+    issue ? "Neon usage check unavailable" : metric?.level ? "Neon " + name + " reached " + metric.level + "%" : "";
+  link.title = warning || "Usage";
+  link.setAttribute("aria-label", "Usage" + (warning ? " · " + (issue ? "Check" : data.paused ? "Paused" : metric.level + "%+") : ""));
+  link.style.boxShadow = warning ? "inset 3px 0 #e18b28" : "";
+  if (warning && usageWarning !== warning && $("toast").hidden) toast(warning + ". Open Usage for details.");
+  usageWarning = warning;
+}
+call("/api/me").then(d => { if (d.workspace) addCompanyLink(d); if (d.can_view_usage) addUsageLink(); $("me").textContent = d.email[0].toUpperCase(); $("me").onclick = () => menu($("me"), [d.email, { name: "Sign out", run: async () => { try { await post("/api/logout", {}); await clearReplyAttachments(); clearDeskStorage(); location.replace("/login"); } catch (e) { toast(e.message); } } }, "Signing out clears unfinished changes to drafts in this browser."]); }).catch(() => {});
 $("more").onclick = () => menu($("more"), [{ name: "Mark as sent", off: editing || blanks().left.length > 0, run: markSent }, { name: current.follow_up ? "Skip this reminder" : "Done, no reply needed", run: () => finish("dismiss", { dismiss: true }, "Done. Nothing was sent.") }, { name: "Go back to the first draft", off: w.text === current.draft && !Object.keys(w.values).length, run: () => { if (editing) stopEditing(); w.chat.forEach(t => delete t.before); setText(current.draft); drawChat(); } }, { name: "Copy the email address", run: () => navigator.clipboard.writeText(current.contact).then(() => toast("Address copied."), () => toast("The browser blocked copying.")) }]);
 
 function toast(message, id) {
@@ -1088,10 +1178,10 @@ $("sync").onclick = async () => {
 };
 let width = innerWidth; addEventListener("resize", () => { closeMenu(); if (innerWidth !== width) { width = innerWidth; fitAll(); } }); document.fonts?.ready.then(fitAll);
 /* New emails appear on their own. The reply you have open is left alone. */
-setInterval(() => { if (!editing && !busy && !document.hidden && !w?.waiting && $("menu").hidden) load().catch(() => {}); }, 20000);
+setInterval(() => { if (!editing && !busy && !document.hidden && !w?.waiting && $("menu").hidden) load(true).catch(() => {}); }, 20000);
 /* Workspace presentation keeps the existing API and draft editor intact. */
-const preference = (key, fallback) => { try { return localStorage.getItem('review:'+key) || fallback; } catch { return fallback; } };
-const savePreference = (key,value) => { try { localStorage.setItem('review:'+key,value); } catch {} };
+const preference = (key, fallback) => { try { return localStorage.getItem(preferenceKey(key)) || fallback; } catch { return fallback; } };
+const savePreference = (key,value) => { try { localStorage.setItem(preferenceKey(key),value); } catch {} };
 document.body.dataset.theme=preference('theme','green');
 const requestedView=new URLSearchParams(location.search).get('view');
 document.body.dataset.view=['focus','desk'].includes(requestedView)?requestedView:preference('view','desk');
@@ -1114,8 +1204,8 @@ const templateTools=el('div',null,'template-tools');templateTools.innerHTML='<la
 $('draft').prepend(templateTools);
 $('reply-template').onchange=()=>{const choice=$('reply-template').value;if(choice==='current')return; const greeting=markup().split('\n')[0] || 'Hello,';const templates={quote:`${greeting}\n\nThank you for your enquiry about ${current.customer_wants}\n\nOur price is [PRICE: product] with delivery terms [delivery terms].\n\nBest regards,`,clarify:`${greeting}\n\nThank you for your enquiry. Could you confirm ${current.missing_information.join(', ') || '[details to confirm]'}?\n\nBest regards,`,followup:`${greeting}\n\nI am following up on our conversation about ${current.customer_wants}\n\nDo you have any updates on your requirements?\n\nBest regards,`}; if(editing)stopEditing();const before={text:w.text,values:{...w.values}};setText(templates[choice]);w.chat.push({role:'assistant',text:'Applied a reply template. Review all details before copying.',before});remember();drawChat();};
 const laterButton=el('button','Later','q');laterButton.id='review-later';$('more').before(laterButton);
-let deferred=[];try{const saved=JSON.parse(localStorage.getItem('review:later')||sessionStorage.getItem('review:later')||'[]');if(Array.isArray(saved))deferred=saved.filter(Number.isInteger);}catch{}
-function persistLater(){try{localStorage.setItem('review:later',JSON.stringify(deferred));sessionStorage.removeItem('review:later');}catch{}}
+let deferred=[];try{const saved=JSON.parse(localStorage.getItem(dataPrefix+'review:later')||sessionStorage.getItem(dataPrefix+'review:later')||'[]');if(Array.isArray(saved))deferred=saved.filter(Number.isInteger);}catch{}
+function persistLater(){try{localStorage.setItem(dataPrefix+'review:later',JSON.stringify(deferred));sessionStorage.removeItem(dataPrefix+'review:later');}catch{}}
 laterButton.onclick=()=>{
  if(!current)return;if(editing)stopEditing();remember();const id=current.id;
  if(deferred.includes(id)){deferred=deferred.filter(value=>value!==id);persistLater();refreshReview();toast('Returned to the review queue.');return;}
@@ -1319,8 +1409,8 @@ refreshReview();
 
 
 /* Price browsing retains a route back to the exact request and chat context. */
-let priceReturn=null;try{priceReturn=JSON.parse(sessionStorage.getItem('review:price-return')||'null')}catch{}
-function rememberPriceOrigin(){if(page!=='deal'||!current)return;priceReturn={id:current.id,chat:!chatPanel.hidden,question:$('question').value,scroll:$('talk-scroll').scrollTop,replyScroll:$('reply').scrollTop};try{sessionStorage.setItem('review:price-return',JSON.stringify(priceReturn))}catch{}}
+let priceReturn=null;try{priceReturn=JSON.parse(sessionStorage.getItem(dataPrefix+'review:price-return')||'null')}catch{}
+function rememberPriceOrigin(){if(page!=='deal'||!current)return;priceReturn={id:current.id,chat:!chatPanel.hidden,question:$('question').value,scroll:$('talk-scroll').scrollTop,replyScroll:$('reply').scrollTop};try{sessionStorage.setItem(dataPrefix+'review:price-return',JSON.stringify(priceReturn))}catch{}}
 const returnToEmail=el('button','← Back to email');returnToEmail.id='return-to-email';$('prices-page').prepend(returnToEmail);returnToEmail.hidden=!priceReturn;
 returnToEmail.onclick=()=>{const d=priceReturn&&drafts.find(d=>d.id===priceReturn.id);if(!d){location.hash='answer';return;}const origin=priceReturn;activateReview(d);$('talk-scroll').scrollTop=origin.scroll||0;$('reply').scrollTop=origin.replyScroll||0;$('question').value=origin.question||'';growQuestion();if(origin.chat)toggleReviewChat(true);};
 document.addEventListener('click',event=>{if(event.target.closest('a[href="#prices"],#chat-prices'))rememberPriceOrigin();},true);
@@ -1357,9 +1447,9 @@ refreshReview();
 
 
 const emailCardPalette=[{name:'peach',bg:'#fff0dd',border:'#e8c799'},{name:'sage',bg:'#e8f2df',border:'#cdddbb'},{name:'lilac',bg:'#efe2fb',border:'#dac3ed'},{name:'blue',bg:'#e0eafe',border:'#c6d5f1'}];
-let emailCardColors=Object.create(null);try{const saved=JSON.parse(localStorage.getItem('review:email-colors')||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [key,value]of Object.entries(saved)){if(emailCardPalette.some(color=>color.name===value))emailCardColors[key]=value;}}catch{}
+let emailCardColors=Object.create(null);try{const saved=JSON.parse(localStorage.getItem(dataPrefix+'review:email-colors')||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [key,value]of Object.entries(saved)){if(emailCardPalette.some(color=>color.name===value))emailCardColors[key]=value;}}catch{}
 const emailColorKey=d=>'email:'+d.account_id+':'+d.thread_id;
-function ensureEmailCardColors(){let changed=false;[...drafts].sort((a,b)=>a.id-b.id).forEach(d=>{const key=emailColorKey(d);if(!emailCardColors[key]){emailCardColors[key]=emailCardPalette[Object.keys(emailCardColors).length%emailCardPalette.length].name;changed=true;}});if(changed)try{localStorage.setItem('review:email-colors',JSON.stringify(emailCardColors))}catch{}}
+function ensureEmailCardColors(){let changed=false;[...drafts].sort((a,b)=>a.id-b.id).forEach(d=>{const key=emailColorKey(d);if(!emailCardColors[key]){emailCardColors[key]=emailCardPalette[Object.keys(emailCardColors).length%emailCardPalette.length].name;changed=true;}});if(changed)try{localStorage.setItem(dataPrefix+'review:email-colors',JSON.stringify(emailCardColors))}catch{}}
 function emailCardColor(d){return emailCardPalette.find(color=>color.name===emailCardColors[emailColorKey(d)])||emailCardPalette[0];}
 function renderEmailCardColors(){
  ensureEmailCardColors();if(!current||page!=='deal')return;
@@ -1486,11 +1576,11 @@ dealPage.addEventListener('touchend',event=>{
 /* Outgoing files stay local: the review desk never sends mail. */
 let replyFileDatabase=null,replyFileView=0,replyFiles=[],replyFilesScope=null,attachmentPickerDraft=null;
 function replyFileScope(d){return d.account_id+':'+d.thread_id+':draft:'+d.id;}
-function fileDatabase(){if(!replyFileDatabase)replyFileDatabase=new Promise((resolve,reject)=>{const request=indexedDB.open('tradeai-review-files',1);request.onupgradeneeded=()=>{const store=request.result.createObjectStore('files',{keyPath:'id'});store.createIndex('scope','scope');};request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};request.onerror=()=>reject(new Error('File storage is unavailable in this browser.'));});return replyFileDatabase;}
+function fileDatabase(){if(!replyFileDatabase)replyFileDatabase=new Promise((resolve,reject)=>{const request=indexedDB.open(fileDatabaseName,1);request.onupgradeneeded=()=>{const store=request.result.createObjectStore('files',{keyPath:'id'});store.createIndex('scope','scope');};request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};request.onerror=()=>reject(new Error('File storage is unavailable in this browser.'));});return replyFileDatabase;}
 async function fileRecords(scope){const db=await fileDatabase();return new Promise((resolve,reject)=>{const request=db.transaction('files').objectStore('files').index('scope').getAll(scope);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
 async function writeFileRecords(records){const db=await fileDatabase();return new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');records.forEach(record=>tx.objectStore('files').put(record));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('The files could not be saved.'));});}
 async function removeFileRecord(id){const db=await fileDatabase();return new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
-async function clearReplyAttachments(){if(replyFileDatabase){try{(await replyFileDatabase).close();}catch{}replyFileDatabase=null;}return new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase('tradeai-review-files');request.onsuccess=resolve;request.onerror=()=>reject(new Error('Could not clear the local attachment store.'));});}
+async function clearReplyAttachments(){if(replyFileDatabase){try{(await replyFileDatabase).close();}catch{}replyFileDatabase=null;}return new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase(fileDatabaseName);request.onsuccess=resolve;request.onerror=()=>reject(new Error('Could not clear the local attachment store.'));});}
 const attachmentInput=el('input');attachmentInput.id='reply-file-input';attachmentInput.type='file';attachmentInput.multiple=true;attachmentInput.hidden=true;document.body.append(attachmentInput);
 const attachmentButton=el('button',null,'q reply-attachment-button');attachmentButton.id='add-reply-attachment';attachmentButton.type='button';attachmentButton.title='Add files for this reply (up to 20 MB each)';attachmentButton.setAttribute('aria-label','Add attachments');attachmentButton.append(icon('clip'));$('more').before(attachmentButton);
 const attachmentStrip=el('section',null,'reply-files-strip');attachmentStrip.id='reply-files-strip';attachmentStrip.setAttribute('aria-label','Files selected for this reply');attachmentStrip.hidden=true;document.querySelector('.act').before(attachmentStrip);
@@ -1509,7 +1599,7 @@ const pdfDialog=el('dialog',null,'pdf-preview-dialog');pdfDialog.id='pdf-preview
 const pdfHeader=el('header'),pdfTitle=el('h2','PDF preview'),pdfOpen=el('a','Open in new tab'),pdfDownload=el('a','Download'),pdfClose=el('button','Close'),pdfFrame=el('iframe');pdfTitle.id='pdf-preview-title';pdfOpen.target='_blank';pdfOpen.rel='noopener';pdfClose.type='button';pdfClose.onclick=()=>pdfDialog.close();pdfFrame.title='PDF attachment preview';pdfHeader.append(pdfTitle,pdfOpen,pdfDownload,pdfClose);pdfDialog.append(pdfHeader,pdfFrame);document.body.append(pdfDialog);let pdfBlobUrl=null;
 pdfDialog.addEventListener('keydown',event=>event.stopPropagation());pdfDialog.addEventListener('close',()=>{pdfFrame.removeAttribute('src');if(pdfBlobUrl)URL.revokeObjectURL(pdfBlobUrl);pdfBlobUrl=null;});
 async function viewPdf(blob,name){try{if(blob.size>50*1024*1024)throw new Error('This PDF is too large to preview here. Use Download instead.');if(!(await blob.slice(0,1024).text()).includes('%PDF-'))throw new Error('This file is not a recognizable PDF. Use Download to inspect it.');if(pdfBlobUrl)URL.revokeObjectURL(pdfBlobUrl);pdfBlobUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));pdfTitle.textContent=name;pdfOpen.href=pdfDownload.href=pdfBlobUrl;pdfDownload.download=name;pdfFrame.src=pdfBlobUrl;pdfFrame.title='PDF preview: '+name;if(!pdfDialog.open)pdfDialog.showModal();}catch(error){toast(error.message);}}
-const incomingFiles=files;files=function(message,noted){const list=incomingFiles(message,noted);message.attachments.forEach((file,index)=>{if(!/\.pdf$/i.test(file.name))return;const button=el('button','View PDF','view-pdf-button');button.type='button';button.setAttribute('aria-label','View PDF '+file.name);button.onclick=async()=>{button.disabled=true;try{const response=await fetch(`/api/attachments/${file.id}/file`);if(!response.ok)throw new Error('The PDF could not be loaded.');await viewPdf(await response.blob(),file.name);}catch(error){toast(error.message);}finally{button.disabled=false;}};list.children[index].append(button);});return list;};
+const incomingFiles=files;files=function(message,noted){const list=incomingFiles(message,noted);message.attachments.forEach((file,index)=>{if(!/\.pdf$/i.test(file.name))return;const button=el('button','View PDF','view-pdf-button');button.type='button';button.setAttribute('aria-label','View PDF '+file.name);button.onclick=async()=>{button.disabled=true;try{const response=await scopedFetch(`/api/attachments/${file.id}/file`);if(!response.ok)throw new Error('The PDF could not be loaded.');await viewPdf(await response.blob(),file.name);}catch(error){toast(error.message);}finally{button.disabled=false;}};list.children[index].append(button);});return list;};
 
 const attachmentRefresh=refreshReview;refreshReview=function(){attachmentRefresh();loadReplyFiles();};
 const attachmentActions=drawActions;drawActions=function(note){attachmentActions(note);if(current&&replyFilesScope===replyFileScope(current)&&replyFiles.length&&copied&&!note){$('message').textContent=`Copied. Add ${many(replyFiles.length,'selected file')} in your mailbox, send the email, then mark it as sent.`;$('message').title=$('message').textContent;}};
@@ -1572,9 +1662,12 @@ directSendButton.onclick=async()=>{if(!current||sendIsBlocked())return;const dra
 $('send-confirm-approve').onclick=async()=>{const approval=sendApproval;if(!approval)return;if(current?.id!==approval.draftId||finalText()!==approval.text){sendDialog.close();toast('The reply changed. Review it again before sending.');return;}$('send-confirm-approve').disabled=true;try{const files=await fileRecords(replyFileScope(current));const job=await post(`/api/drafts/${approval.draftId}/queue-send`,{text:approval.text,request_key:approval.key,has_attachments:files.length>0});sendDialog.close();sendApproval=null;outboxJobs=[job,...outboxJobs.filter(old=>old.id!==job.id)];outboxOffset=Date.parse(job.server_now)-Date.now();sendTrayCollapsed=false;renderSendTray();await load();if(innerWidth<=900)window.scrollTo({top:0,behavior:'instant'});await refreshOutbox();}catch(error){$('send-confirm-problem').textContent=error.message;$('send-confirm-approve').disabled=false;}};
 function renderSendTray(){const jobs=outboxJobs.filter(job=>!hiddenSendJobs.has(job.id));sendTray.hidden=!jobs.length;const focus=document.activeElement?.dataset.sendControl;$('send-tray-body').replaceChildren();$('send-tray-body').hidden=sendTrayCollapsed;$('send-tray-toggle').textContent=sendTrayCollapsed?'Expand':'Collapse';for(const job of jobs){const card=el('div',null,'send-job'),title=el('b',job.to_address),summary=el('p'),detail=el('small',job.subject);card.append(title,summary,detail);summary.dataset.sendCountdown=job.id;const button=(text,action)=>{const b=el('button',text);b.type='button';b.dataset.sendControl=job.id+':'+text;b.onclick=async()=>{b.disabled=true;try{await action();}catch(error){toast(error.message);b.disabled=false;}};card.append(b);return b;};if(job.status==='queued'){button('Undo',async()=>{await post(`/api/outbox/${job.id}/undo`,{confirm:true});approvalKeys.delete(job.draft_id);toast('Cancelled. Nothing was sent.');await load();await refreshOutbox();}).className='undo-send';}else if(job.status==='uncertain'){card.append(el('p',job.problem));button('I checked: sent',async()=>{await post(`/api/outbox/${job.id}/resolve`,{outcome:'sent'});await load();await refreshOutbox();});button('I checked: not sent',async()=>{await post(`/api/outbox/${job.id}/resolve`,{outcome:'not_sent'});approvalKeys.delete(job.draft_id);await load();await refreshOutbox();});}else if(job.status==='failed'){card.append(el('p',job.problem));button('Review reply',async()=>{hiddenSendJobs.add(job.id);approvalKeys.delete(job.draft_id);await load();location.hash='deal-'+job.draft_id;renderSendTray();});}if(['sent','cancelled'].includes(job.status)){if(job.problem)card.append(el('p',job.problem));button('Dismiss',()=>{hiddenSendJobs.add(job.id);renderSendTray();});}$('send-tray-body').append(card);}updateSendCountdowns();if(focus)[...sendTray.querySelectorAll('button')].find(button=>button.dataset.sendControl===focus)?.focus({preventScroll:true});}
 function updateSendCountdowns(){for(const job of outboxJobs){const node=[...sendTray.querySelectorAll('[data-send-countdown]')].find(n=>n.dataset.sendCountdown===job.id);if(!node)continue;const seconds=Math.max(0,Math.ceil((Date.parse(job.due_at)-Date.now()-outboxOffset)/1000));node.textContent=job.status==='queued'?(seconds?`Sending in ${seconds}s — Undo now`:'Waiting for the server to start sending…'):job.status==='sending'?'Sending… Undo is no longer available.':job.status==='sent'?'Sent successfully.':job.status==='cancelled'?'Cancelled. No further send will be attempted.':job.status==='uncertain'?'Delivery uncertain — check Zoho Sent.':'Not sent. Review before approving again.';}}
-async function refreshOutbox(){clearTimeout(outboxTimer);if(outboxLoading)return;outboxLoading=true;try{const jobs=await call('/api/outbox');const settled=Array.isArray(jobs)&&jobs.some(job=>['sent','failed','uncertain'].includes(job.status)&&outboxJobs.some(old=>old.id===job.id&&old.status!==job.status));outboxJobs=Array.isArray(jobs)?jobs:[];if(settled)await load();if(outboxJobs.length)outboxOffset=Date.parse(outboxJobs[0].server_now)-Date.now();renderSendTray();}catch(error){if(outboxJobs.some(job=>['queued','sending'].includes(job.status)))sendTray.title='Cannot check sending status. Do not approve another copy until the status is confirmed.';}finally{outboxLoading=false;outboxTimer=setTimeout(refreshOutbox,outboxJobs.some(job=>['queued','sending'].includes(job.status))?1000:15000);}}
+async function refreshOutbox(){
+ clearTimeout(outboxTimer);
+ if(outboxLoading || (document.hidden && !outboxJobs.some(job=>['queued','sending'].includes(job.status))))return;
+ outboxLoading=true;try{const jobs=await call('/api/outbox');const settled=Array.isArray(jobs)&&jobs.some(job=>['sent','failed','uncertain'].includes(job.status)&&outboxJobs.some(old=>old.id===job.id&&old.status!==job.status));outboxJobs=Array.isArray(jobs)?jobs:[];if(settled)await load();if(outboxJobs.length)outboxOffset=Date.parse(outboxJobs[0].server_now)-Date.now();renderSendTray();}catch(error){if(outboxJobs.some(job=>['queued','sending'].includes(job.status)))sendTray.title='Cannot check sending status. Do not approve another copy until the status is confirmed.';}finally{outboxLoading=false;outboxTimer=setTimeout(refreshOutbox,outboxJobs.some(job=>['queued','sending'].includes(job.status))?1000:15000);}}
 setInterval(updateSendCountdowns,250);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOutbox();});refreshOutbox();
-const briefingLoad=load;load=async function(){await briefingLoad();renderBriefing();};
+const briefingLoad=load;load=async function(background=false){await briefingLoad(background);renderBriefing();};
 load().then(()=>{if(!location.hash&&drafts.length)history.replaceState(null,'','#deal-'+reviewOrder()[0].id);route();}).catch(error => { const e = el("div", null, "empty"); e.append(el("h2", "The inbox couldn't open."), el("p", error.message)); $("list").replaceChildren(e); });
 </script>
 </body>

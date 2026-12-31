@@ -43,7 +43,9 @@ Email backgrounds now rotate through peach, sage, lilac, and blue independently 
 
 The card, typography, and preview strips are smaller and lighter. During editing, **Expand editor** opens a large writing area. Collapse, Escape, and Done preserve the edited content; Done saves it back to the browser draft. It works in Focus, Desk, and mobile layouts. Run `python tools/verify_reply_editor.py` against the synthetic preview to check these behaviors.
 
-Focus now renders every other queued email in the lower scrollable stack, with a visible count and Scroll to browse hint. Mouse wheel, touch scrolling, and keyboard arrows/Home/End browse the queue; clicking or pressing Enter opens that email synchronously in its saved color. The queue retains its scroll position during selection. Run `python tools/verify_focus_queue.py` for a 19-email synthetic test including distant selection, color preservation, reload, keyboard controls, and mobile sizing. The sample preview also now contains 19 invented requests so the full interaction can be reviewed manually.
+In Focus, scroll down or swipe up on the stack to bring the next email forward in its preview color. Scroll up or swipe down to go back. The queue wraps at either end. Inside a long reply or conversation, finish scrolling the text first, then use a fresh gesture to switch emails. Scrolling never switches while editing. Click a preview to open it directly, or use Browse all for a scrollable list of other emails. The list also supports arrow keys, Home, End and Enter.
+
+With the synthetic preview running, open [Focus](http://127.0.0.1:8765/?view=focus#deal-1) or [Desk](http://127.0.0.1:8765/?view=desk#deal-1). Run `python tools/verify_focus_queue.py` to check scrolling, touch gestures, saved colors, edits, keyboard access and reduced motion using 19 invented emails.
 
 
 ## Reply files, PDF viewing, current list prices, and richer rows

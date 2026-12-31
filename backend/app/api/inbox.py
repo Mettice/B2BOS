@@ -5,11 +5,14 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from app.api.auth import scoped_page
+from app.core.workspace import current
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.db.database import review_revision
 from app.integrations.zoho.attachment_service import fetch_attachment
 from app.repositories.attachment_repository import get_attachment
 from app.repositories.catalog_repository import get_catalog_info
@@ -26,13 +29,13 @@ from app.repositories.draft_repository import (
 )
 from app.services.catalog_service import build_matcher, find_gaps
 from app.services.chat_service import ask_assistant
-from app.services.conversation_service import load_conversation
+from app.services.conversation_service import load_conversation, load_thread_headers
 from app.services.deal_summary import build_deal_note
 from app.services.draft_service import explain_problem, get_status
 from app.services.fact_extractor import quote_is_in
 from app.services.follow_up_service import other_side
 from app.services.message_direction import get_company_addresses
-from app.services.sync_scheduler import get_sync_status, connected_accounts
+from app.services.sync_scheduler import get_sync_status, connected_accounts, sync_progress
 from app.services.mailbox_folders import get_mailbox_snapshots, get_folder_message, refresh_mailbox_folders
 from app.integrations.zoho.email_service import fetch_email_content
 from app.services.email_parser import clean_email_body
@@ -122,8 +125,8 @@ def _add_file_of_facts(facts: list[dict], conversation: list[dict]) -> None:
 
 
 @router.get("/inbox")
-def inbox_page():
-    return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
+def inbox_page(request: Request):
+    return scoped_page(PAGE, request)
 
 
 @router.get("/inbox/fonts/{name}")
@@ -302,13 +305,19 @@ async def download_attachment(attachment_id: int) -> Response:
     )
 
 
+@router.get("/api/review-version")
+def review_version() -> dict:
+    """A small, authenticated poll. A running sync can change even without writes."""
+    return {"revision": review_revision(), **sync_progress()}
+
+
 @router.get("/api/status")
 def status() -> dict:
     return {
         **get_status(),
         **get_sync_status(),
         "app_name": settings.APP_NAME,
-        "company_name": settings.COMPANY_NAME,
+        "company_name": current().name,
         "work": count_work(),
         "has_catalog": get_catalog_info() is not None
     }
@@ -328,7 +337,9 @@ def get_handled() -> list[dict]:
     result = []
 
     for draft in list_handled_drafts():
-        conversation = load_conversation(draft.account_id, draft.thread_id)
+        conversation = load_thread_headers(draft.account_id, draft.thread_id)
+        if not conversation:
+            continue
         question = next(
             (
                 message for message in conversation

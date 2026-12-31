@@ -19,6 +19,21 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 
+class AIUsageRecord(Base):
+    """Metering metadata only. Never store prompts, recipients or generated content."""
+    __tablename__ = "ai_usage"
+
+    id = Column(Integer, primary_key=True)
+    recorded_at = Column(DateTime, nullable=False, index=True)
+    operation = Column(String(40), nullable=False)
+    model = Column(String(100), nullable=False)
+    input_tokens = Column(Integer, nullable=False)
+    output_tokens = Column(Integer, nullable=False)
+    cache_reads = Column(Integer, nullable=False)
+    cache_writes = Column(Integer, nullable=False)
+    estimated_usd = Column(Float, nullable=True)
+
+
 class ZohoToken(Base):
     __tablename__ = "zoho_tokens"
 
@@ -269,6 +284,50 @@ class UserRecord(Base):
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         nullable=False
     )
+
+
+class SignupTicket(Base):
+    """Short-lived server-side proof of Zoho consent, consumed at account creation."""
+    __tablename__ = "signup_tickets"
+    digest = Column(String(64), primary_key=True)
+    company = Column(String(100), nullable=False)
+    email = Column(String(254), nullable=False)
+    account_id = Column(String(255), nullable=False)
+    access_token = Column(Text, nullable=False)
+    refresh_token = Column(Text, nullable=False)
+    access_expires_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+
+
+class WorkspaceRecord(Base):
+    __tablename__ = "workspaces"
+    id = Column(String(32), primary_key=True)
+    name = Column(String(100), nullable=False)
+    addresses = Column(JSON, nullable=False)
+
+
+class Membership(Base):
+    __tablename__ = "workspace_memberships"
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True, index=True)
+    role = Column(String(10), nullable=False)
+
+
+class Invitation(Base):
+    __tablename__ = "workspace_invitations"
+    id = Column(String(32), primary_key=True)
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), nullable=False)
+    email = Column(String(254), nullable=False)
+    role = Column(String(10), nullable=False)
+    digest = Column(String(64), unique=True, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    __table_args__ = (UniqueConstraint("workspace_id", "email"),)
+
+
+class MailboxOwner(Base):
+    __tablename__ = "workspace_mailboxes"
+    account_id = Column(String(255), primary_key=True)
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), nullable=False)
 
 
 class AttachmentRecord(Base):

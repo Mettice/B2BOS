@@ -16,6 +16,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PyPdfError
 
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.schemas.catalog import CatalogPages
 from app.services.price_matcher import SIZE, words_of
 
@@ -160,6 +161,7 @@ async def _ask(content, model: str) -> CatalogPages:
         messages=[{"role": "user", "content": content}],
         output_format=CatalogPages
     )
+    await record_ai_usage("catalog", response)
 
     if response.stop_reason == "max_tokens" or response.parsed_output is None:
         raise ValueError(f"Pages not complete: {response.stop_reason}")

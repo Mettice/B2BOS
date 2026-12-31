@@ -11,6 +11,7 @@ from anthropic import AsyncAnthropic
 from pydantic import ValidationError
 
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.repositories.price_repository import list_prices
 from app.repositories.catalog_repository import get_catalog_info, list_catalog_products
 from app.schemas.chat import AssistantAnswer
@@ -194,6 +195,7 @@ async def ask_assistant(
             ],
             output_format=AssistantAnswer
         )
+        await record_ai_usage("chat", response)
     except ValidationError as exc:
         raise ValueError("The assistant returned an incomplete answer. Your draft is unchanged. Try requesting fewer products or a shorter edit.") from exc
 

@@ -27,7 +27,7 @@ def world(monkeypatch):
     clock=[datetime(2026,12,27,10,0,0)]
     monkeypatch.setattr(outbox,'now',lambda:clock[0])
     monkeypatch.setattr(outbox,'get_company_addresses',lambda:{'sales@example.test'})
-    monkeypatch.setattr(outbox,'get_user_by_email',lambda _:object())
+    monkeypatch.setattr(outbox,'get_active_member',lambda _:object())
     monkeypatch.setenv('SEND_UNDO_SECONDS','10')
     with factory() as db:
         draft=make_draft(1);draft.account_id='a';draft.thread_id='t';draft.answers_message_id='m'
@@ -48,6 +48,35 @@ def queue(w,**kwargs):
 
 def state(w):
     with w.db() as db:return db.get(ReplyDraftRecord,1).status
+
+
+def test_worker_stops_database_reads_when_idle_and_wakes_on_approval(world, monkeypatch):
+    from sqlalchemy import event
+    from threading import Event
+
+    queries = []
+    event.listen(world.db.kw['bind'], 'before_cursor_execute',
+                 lambda *args: queries.append(args[2]))
+    monkeypatch.setattr(outbox.runtime(), 'outbox_pending', Event())
+    ticks = []
+
+    async def tick(seconds):
+        assert seconds == .5
+        ticks.append(len(queries))
+        if len(ticks) == 4:
+            assert ticks[0] and len(set(ticks)) == 1
+            queue(world)
+        if len(ticks) == 5:
+            assert not world.calls
+            world.clock[0] += timedelta(seconds=10)
+        if len(ticks) == 8:
+            assert len(world.calls) == 1
+            assert ticks[-1] == ticks[-2]
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(outbox.asyncio, 'sleep', tick)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(outbox.run_outbox_forever())
 
 
 def test_no_delivery_or_sent_mark_before_deadline_and_undo(world):

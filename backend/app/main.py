@@ -1,24 +1,26 @@
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
-from app.integrations.zoho.zoho_mail import generate_oauth_url
+from app.integrations.zoho.zoho_mail import generate_oauth_url, exchange_zoho_code
 from starlette.middleware.sessions import SessionMiddleware
 from app.core.config import check_session_secret, settings
 from fastapi import Request, HTTPException
-import httpx
-from app.db.models import ZohoToken, Email
+from app.db.models import ZohoToken
 from app.db.database import Base, engine
 from app.core.security import encrypt_token
 from app.db.database import SessionLocal
-from datetime import datetime, timedelta, timezone
-from app.db.models import EmailClassificationRecord
 import asyncio
 from contextlib import asynccontextmanager
-from app.api.auth import add_login
+from app.api.auth import add_login, require_owner
+from app.api import signup
+from app.api.workspaces import router as workspaces_router
+from app.core.workspace import current, runtime, sync_interval, use_workspace
+from app.repositories.workspace_repository import initialize, claim_mailbox
 from app.api.catalog import router as catalog_router
 from app.api.deals import router as deals_router
 from app.api.inbox import router as inbox_router
 from app.api.prices import router as prices_router
 from app.api.outbox import router as outbox_router
+from app.api.usage import router as usage_router
 from app.services.outbox_service import recover_interrupted_jobs, run_outbox_forever
 from app.services.message_direction import check_company_addresses
 from app.services.sync_scheduler import (
@@ -27,22 +29,28 @@ from app.services.sync_scheduler import (
 )
 
 
-
-
-
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    recover_interrupted_jobs()
-    outbox_task = asyncio.create_task(run_outbox_forever())
-    sync_task = asyncio.create_task(run_email_sync_forever())
+    tasks = []
+
+    def start_workspace(company):
+        # New tasks copy the active context, including tasks for a newly created company.
+        with use_workspace(company):
+            recover_interrupted_jobs()
+            tasks.append(asyncio.create_task(run_outbox_forever()))
+            tasks.append(asyncio.create_task(run_email_sync_forever()))
+
+    app.state.start_workspace = start_workspace
     try:
+        tasks.append(asyncio.create_task(signup.expire_tickets()))
+        for company in initialize():
+            start_workspace(company)
         yield
     finally:
-        sync_task.cancel()
-        outbox_task.cancel()
-        await asyncio.gather(sync_task,outbox_task,return_exceptions=True)
+        app.state.start_workspace = None
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 app = FastAPI(
@@ -53,7 +61,6 @@ app = FastAPI(
     # The list of all addresses is only useful while developing.
     openapi_url=None if settings.ONLINE else "/openapi.json"
     )
-
 
 
 check_session_secret(settings.SESSION_SECRET)
@@ -76,6 +83,9 @@ app.include_router(prices_router)
 app.include_router(deals_router)
 app.include_router(catalog_router)
 app.include_router(outbox_router)
+app.include_router(usage_router)
+app.include_router(workspaces_router)
+app.include_router(signup.router)
 
 
 @app.get('/')
@@ -90,21 +100,22 @@ def health_check():
 @app.get("/sync/settings")
 def get_sync_settings():
     return {
-        "interval_minutes": settings.EMAIL_SYNC_INTERVAL_MINUTES
+        "interval_minutes": sync_interval()
     }
 
 
 @app.put("/sync/settings")
-def update_sync_settings(interval_minutes: float):
+def update_sync_settings(interval_minutes: float, request: Request):
+    require_owner(request)
     # Changes the interval until the app restarts.
     # Set EMAIL_SYNC_INTERVAL_MINUTES in .env to keep it.
-    if interval_minutes < 0 or interval_minutes > 24 * 60:
+    if not 0 <= interval_minutes <= 24 * 60:
         raise HTTPException(
             status_code=400,
             detail="Interval must be between 0 and 1440 minutes"
         )
 
-    settings.EMAIL_SYNC_INTERVAL_MINUTES = interval_minutes
+    runtime().interval = interval_minutes
 
     return {"interval_minutes": interval_minutes}
 
@@ -116,20 +127,27 @@ async def run_sync_now():
 
 @app.get("/auth/zoho")
 def authorize_zoho(request:Request):
+    require_owner(request)
+    signup.cancel_flow(request.session)
     authorization_url, state = generate_oauth_url()
     request.session["oauth_state"] = state
+    request.session["oauth_workspace"] = current().id
     return RedirectResponse(url=authorization_url)
     
 
 @app.get("/auth/zoho/callback")
 async def zoho_callback(request: Request):
+    if "signup_flow" in request.session:
+        return await signup.callback(request)
+    require_owner(request)
 
     returned_state = request.query_params.get("state")
 
     saved_state = request.session.pop("oauth_state", None)
 
 
-    if not returned_state or returned_state != saved_state:
+    if (request.session.pop("oauth_workspace", None) != current().id
+            or not returned_state or returned_state != saved_state):
         raise HTTPException(
             status_code=400,
             detail="Invalid OAuth state"
@@ -143,68 +161,15 @@ async def zoho_callback(request: Request):
             detail="Authorization code missing"
         )
 
-    token_url = f"{settings.ZOHO_ACCOUNTS_URL}/oauth/v2/token"
+    accounts, access_token, refresh_token, expires_at = await exchange_zoho_code(code)
+    account = next((a for a in accounts if (a.get("primaryEmailAddress") or "").lower()
+                    in current().addresses), None)
+    if account is None:
+        raise HTTPException(400, "Zoho mailbox does not match this workspace's email addresses.")
+    account_id = str(account["accountId"])
 
-    token_data = {
-        "code": code,
-        "client_id": settings.ZOHO_CLIENT_ID,
-        "client_secret": settings.ZOHO_CLIENT_SECRET,
-        "redirect_uri": settings.ZOHO_REDIRECT_URI,
-        "grant_type": "authorization_code"
-    }
-
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            token_url,
-            data=token_data
-        )
-
-    if response.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail="Zoho token exchange failed"
-        )
-
-    token_response = response.json()
-
-    if "access_token" not in token_response:
-        raise HTTPException(
-            status_code=502,
-            detail="Zoho did not return an access token"
-        )
-    access_token = token_response["access_token"]
-    refresh_token = token_response.get("refresh_token")
-    expires_in = token_response.get("expires_in")
-
-    async with httpx.AsyncClient() as client:
-        account_response = await client.get(
-            f"{settings.ZOHO_API_BASE_URL}/api/accounts",
-            headers={
-                "Authorization": f"Zoho-oauthtoken {access_token}"
-            }
-        )
-
-    if account_response.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail="Failed to retrieve Zoho account"
-        )
-
-    accounts = account_response.json().get("data", [])
-
-    if not accounts:
-        raise HTTPException(
-            status_code=502,
-            detail="No Zoho account found"
-        )
-
-    account_id = str(accounts[0]["accountId"])
-
-    expires_at = (
-        datetime.now(timezone.utc)
-        + timedelta(seconds=int(expires_in))
-    ).replace(tzinfo=None)
-
+    if refresh_token:
+        claim_mailbox(account_id)
     with SessionLocal() as db:
 
         existing_token = db.query(ZohoToken).filter_by(
@@ -236,6 +201,8 @@ async def zoho_callback(request: Request):
 
         db.commit()
 
+    if "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse("/workspaces?connected=1", status_code=303)
     return {
         "message": "Zoho account connected successfully",
         "account_id": account_id

@@ -59,7 +59,8 @@ def test_every_address_needs_a_login(client):
                 open_paths.add(path)
 
     assert open_paths == {
-        "/login", "/api/login", "/health", "/inbox/fonts/{name}"
+        "/login", "/api/login", "/health", "/inbox/fonts/{name}",
+        "/signup", "/api/signup", "/api/signup/start", "/api/signup/complete", "/api/signup/cancel"
     }
 
 
@@ -80,7 +81,7 @@ def test_a_browser_is_sent_to_the_login_page(client):
 
 def test_signing_in_and_out(client):
     assert sign_in(client, "Anna@Example.com ").status_code == 200
-    assert client.get("/api/me").json() == {"email": EMAIL}
+    assert client.get("/api/me").json()["email"] == EMAIL
     assert client.get("/inbox").status_code == 200
 
     client.post("/api/logout")

@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 import httpx
 from fastapi import HTTPException
+from sqlalchemy.orm import load_only
 
 from app.core.config import settings
 from app.db.database import SessionLocal
@@ -95,20 +96,26 @@ async def refresh_mailbox_folders(account_id):
                     start += 100
             saved.append(item)
         with SessionLocal() as db:
-            row = db.get(MailboxSnapshot, account_id) or MailboxSnapshot(account_id=account_id)
+            row = db.get(MailboxSnapshot, account_id, options=[
+                load_only(MailboxSnapshot.account_id)
+            ]) or MailboxSnapshot(account_id=account_id)
             row.folders = saved
             row.problem = None
             row.refreshed_at = datetime.now(timezone.utc).replace(tzinfo=None)
             db.add(row)
             # Reconcile known folder moves without re-importing or changing content.
-            for email in db.query(Email).filter(Email.account_id == account_id, Email.message_id.in_(locations)).all():
+            for email in db.query(Email).options(
+                load_only(Email.message_id, Email.folder_id)
+            ).filter(Email.account_id == account_id, Email.message_id.in_(locations)):
                 email.folder_id = locations[email.message_id]
             db.commit()
         return {"folders": len(saved), "messages": len(locations)}
     except Exception as error:
         problem = error.detail if isinstance(error, HTTPException) else "Folder refresh failed. Try again after checking the mailbox connection."
         with SessionLocal() as db:
-            row = db.get(MailboxSnapshot, account_id) or MailboxSnapshot(account_id=account_id, folders=[])
+            row = db.get(MailboxSnapshot, account_id, options=[
+                load_only(MailboxSnapshot.account_id)
+            ]) or MailboxSnapshot(account_id=account_id, folders=[])
             row.problem = problem
             db.add(row)
             db.commit()

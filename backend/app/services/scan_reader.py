@@ -4,6 +4,7 @@ import base64
 from anthropic import AsyncAnthropic, BadRequestError
 
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 
 
 client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
@@ -45,6 +46,7 @@ async def read_scan(content: bytes, media_type: str) -> str | None:
                 ]
             }]
         )
+        await record_ai_usage("scan", response)
     except BadRequestError as exc:
         # An empty account also gives status 400. That one is worth a retry.
         if "credit" in str(exc).lower():

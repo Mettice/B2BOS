@@ -1,10 +1,12 @@
-import asyncio
+from app.core.workspace import runtime
 import logging
 from collections import Counter
 
 from app.core.config import settings
 from app.db.database import SessionLocal
-from app.db.models import Email, MailboxSnapshot
+from app.db.models import Email
+from app.repositories.mailbox_repository import excluded_folders
+from app.repositories.sync_repository import read_sync_index
 from app.repositories.conversation_repository import (
     get_conversation_state,
     save_conversation_state
@@ -28,22 +30,24 @@ logger = logging.getLogger(__name__)
 
 NOT_BUSINESS = {EmailCategory.SPAM, EmailCategory.NEWSLETTER}
 
-# Stops two runs from sending the same thread to Claude twice.
-_threads_lock = asyncio.Lock()
-
-
-def load_conversation(account_id: str, thread_id: str) -> list[dict]:
-    """Return the saved messages of a thread, oldest first."""
+def _messages(account_id, thread_id, *, headers_only=False, latest_only=False):
+    fields = [Email.id, Email.message_id, Email.sender, Email.recipient,
+              Email.subject, Email.received_at]
+    if not headers_only:
+        fields.extend([Email.message_text, Email.needs_review, Email.facts_extracted_at])
     with SessionLocal() as db:
-        snapshot = db.get(MailboxSnapshot, account_id)
-        excluded = [f['id'] for f in (snapshot.folders if snapshot else []) if f.get('provider_type', f['type']) in {'drafts','trash','spam','templates','outbox'}]
-        emails = db.query(Email).filter(
+        excluded = [fid for _, fid in excluded_folders(db, account_id)]
+        query = db.query(*fields).filter(
             Email.account_id == account_id,
             Email.thread_id == thread_id,
             Email.folder_id.notin_(excluded)
-        ).order_by(Email.received_at, Email.id).all()
+        )
+        if latest_only:
+            emails = query.order_by(Email.received_at.desc(), Email.id.desc()).limit(1).all()
+        else:
+            emails = query.order_by(Email.received_at, Email.id).all()
 
-    files = get_thread_attachments(account_id, thread_id)
+    files = {} if headers_only else get_thread_attachments(account_id, thread_id)
 
     return [
         {
@@ -52,15 +56,27 @@ def load_conversation(account_id: str, thread_id: str) -> list[dict]:
             "sender": email.sender,
             "recipient": email.recipient,
             "subject": email.subject,
-            "body": email.message_text,
             "received_at": str(email.received_at),
-            "needs_review": bool(email.needs_review),
             **identify_message_direction(email.sender, email.recipient),
-            "facts_extracted": email.facts_extracted_at is not None,
-            "attachments": files.get(email.id, [])
+            **({} if headers_only else {
+                "body": email.message_text,
+                "needs_review": bool(email.needs_review),
+                "facts_extracted": email.facts_extracted_at is not None,
+                "attachments": files.get(email.id, [])
+            })
         }
         for email in emails
     ]
+
+
+def load_conversation(account_id: str, thread_id: str) -> list[dict]:
+    """Return the saved messages of a thread, oldest first."""
+    return _messages(account_id, thread_id)
+
+
+def load_thread_headers(account_id: str, thread_id: str, *, latest_only=False) -> list[dict]:
+    """For status and list views that never display message or attachment text."""
+    return _messages(account_id, thread_id, headers_only=True, latest_only=latest_only)
 
 
 async def is_business(conversation: list[dict]) -> bool:
@@ -156,26 +172,27 @@ async def understand_thread(account_id: str, thread_id: str) -> str:
 
     return "updated"
 
-async def understand_all_threads(account_id: str) -> dict:
+async def understand_all_threads(account_id: str, index=None) -> dict:
     """Go through every thread. Only threads with new messages cost money."""
-    async with _threads_lock:
-        with SessionLocal() as db:
-            rows = db.query(Email.thread_id).filter(
-                Email.account_id == account_id
-            ).distinct().all()
+    async with runtime().threads:
+        if index is None:
+            index = read_sync_index(account_id, NOT_BUSINESS)
 
         summary = Counter()
 
-        for row in rows:
+        for thread_id in index.headers:
             try:
-                summary[await understand_thread(account_id, row.thread_id)] += 1
+                result = index.understood.get(thread_id)
+                if result is None:
+                    result = await understand_thread(account_id, thread_id)
+                summary[result] += 1
 
             except Exception as exc:
                 # The thread stays unprocessed, so the next sync retries it.
                 summary["failed"] += 1
                 logger.error(
                     "Understanding failed for thread %s: %s",
-                    row.thread_id,
+                    thread_id,
                     type(exc).__name__
                 )
 

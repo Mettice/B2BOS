@@ -4,6 +4,7 @@ One claim per job. Ambiguous delivery is never retried automatically.
 Only plain-text replies without attachments are supported by this adapter.
 """
 import asyncio
+from app.core.workspace import runtime
 import os
 import re
 import logging
@@ -19,13 +20,12 @@ from app.core.config import settings
 from app.db.database import SessionLocal
 from app.db.models import Email, OutboxJob, ReplyDraftRecord, ZohoToken
 from app.integrations.zoho.token_manager import get_valid_access_token
-from app.repositories.user_repository import get_user_by_email
+from app.repositories.user_repository import get_active_member
 from app.services.message_direction import get_company_addresses
 
 BLANK = re.compile(r"\[[^\[\]]+\]")
 ATTACHMENT_PROMISE = re.compile(r"attach|enclos|joint|joins|anbei|anhang|angehängt|beigefügt|adjunt|allegat|załącz|bijlage|bijgevoegd|anexo", re.I)
 logger = logging.getLogger(__name__)
-
 
 def now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -43,7 +43,9 @@ def _plan(db, draft_id):
     draft = db.get(ReplyDraftRecord, draft_id)
     if draft is None or draft.status != 'waiting':
         raise HTTPException(409, 'This reply is no longer waiting. Reload before approving.')
-    emails = db.query(Email).filter_by(account_id=draft.account_id, thread_id=draft.thread_id).order_by(Email.received_at, Email.id).all()
+    emails = db.query(Email.message_id, Email.sender, Email.recipient, Email.subject).filter_by(
+        account_id=draft.account_id, thread_id=draft.thread_id
+    ).order_by(Email.received_at, Email.id).all()
     if not emails or emails[-1].message_id != draft.answers_message_id:
         raise HTTPException(409, 'The conversation changed. Review the latest reply before sending.')
     ours = get_company_addresses()
@@ -56,7 +58,7 @@ def _plan(db, draft_id):
         candidates = ours
     if len(candidates) != 1 or recipient in ours:
         raise HTTPException(400, 'The sending address is ambiguous. Use Copy and review it in your mailbox.')
-    if not db.query(ZohoToken).filter_by(account_id=draft.account_id).first():
+    if not db.query(ZohoToken.id).filter_by(account_id=draft.account_id).first():
         raise HTTPException(400, 'Connect this Zoho mailbox before sending.')
     subject = emails[-1].subject
     return draft, {'from_address': next(iter(candidates)), 'to_address': recipient,
@@ -105,16 +107,29 @@ def queue_reply(draft_id, text, key, actor, has_attachments=False):
         except IntegrityError:
             db.rollback()
             raise HTTPException(409, 'This approval was already queued. Reload its status before trying again.')
+        # Wake only this company's worker, after its approval commit.
+        runtime().outbox_pending.set()
         return _as_dict(job)
 
 
 def list_jobs(actor):
     with SessionLocal() as db:
-        jobs = db.query(OutboxJob).filter_by(actor=actor).order_by(OutboxJob.created_at.desc()).limit(100).all()
+        jobs = db.query(
+            OutboxJob.id, OutboxJob.draft_id, OutboxJob.status, OutboxJob.finished_at
+        ).filter_by(actor=actor).order_by(OutboxJob.created_at.desc()).limit(100)
         latest = {}
         for job in jobs:
             latest.setdefault(job.draft_id,job)
-        return [_as_dict(job) for job in latest.values() if job.status in {'queued','sending','failed','uncertain'} or (job.finished_at and job.finished_at > now()-timedelta(seconds=60))]
+        cutoff = now() - timedelta(seconds=60)
+        visible = [job.id for job in latest.values()
+                   if job.status in {'queued','sending','failed','uncertain'}
+                   or (job.finished_at and job.finished_at > cutoff)]
+        if not visible:
+            return []
+        rows = db.query(OutboxJob).filter(
+            OutboxJob.actor == actor, OutboxJob.id.in_(visible)
+        ).order_by(OutboxJob.created_at.desc())
+        return [_as_dict(job) for job in rows]
 
 
 def _restored_status(db,job):
@@ -208,12 +223,16 @@ def _finish(job_id,state,problem=None,provider_id=None):
 
 
 async def process_due_jobs():
+    moment = now()
     with SessionLocal() as db:
-        stale=[row.id for row in db.query(OutboxJob.id).filter(OutboxJob.status=='sending',OutboxJob.attempted_at<now()-timedelta(minutes=2)).all()]
+        active = db.query(
+            OutboxJob.id, OutboxJob.status, OutboxJob.due_at, OutboxJob.attempted_at
+        ).filter(OutboxJob.status.in_(('sending', 'queued'))).all()
+    stale = [row.id for row in active if row.status == 'sending' and row.attempted_at
+             and row.attempted_at < moment - timedelta(minutes=2)]
     for job_id in stale:
         _finish(job_id,'uncertain','Delivery confirmation was interrupted. Check Zoho Sent before resolving; no automatic retry will be made.')
-    with SessionLocal() as db:
-        ids=[row.id for row in db.query(OutboxJob.id).filter(OutboxJob.status=='queued',OutboxJob.due_at<=now()).all()]
+    ids = [row.id for row in active if row.status == 'queued' and row.due_at <= moment]
     for job_id in ids:
         with SessionLocal() as db:
             claimed=db.query(OutboxJob).filter(OutboxJob.id==job_id,OutboxJob.status=='queued',OutboxJob.due_at<=now()).update({'status':'sending','attempted_at':now()},synchronize_session=False)
@@ -225,7 +244,7 @@ async def process_due_jobs():
             valid=draft and draft.status=='queued' and latest and latest.message_id==job.expected_message_id
             late=now()-job.due_at>timedelta(seconds=60)
             db.expunge(job)
-        if not valid or late or get_user_by_email(job.actor) is None:
+        if not valid or late or get_active_member(job.actor) is None:
             _finish(job.id,'failed','The conversation or account changed, or the send window was missed. Review and approve again.')
             continue
         try:
@@ -236,6 +255,7 @@ async def process_due_jobs():
             _finish(job.id,'uncertain','Delivery could not be confirmed. Check Zoho Sent before resolving this reply. It will not be retried automatically.')
         else:
             _finish(job.id,'sent',provider_id=receipt)
+    return bool(active)
 
 
 def recover_interrupted_jobs():
@@ -250,10 +270,17 @@ def recover_interrupted_jobs():
 
 
 async def run_outbox_forever():
+    runtime().outbox_pending.set()  # Check once at startup, even before a local approval.
     while True:
-        try:
-            await process_due_jobs()
-        except Exception as error:
-            # A database failure leaves the claim in place; never retry the send.
-            logger.error('Outbox processing interrupted (%s); existing claims will not be resent',type(error).__name__)
+        if runtime().outbox_pending.is_set():
+            # Clear before the read so an approval arriving during it is retained.
+            runtime().outbox_pending.clear()
+            try:
+                if await process_due_jobs():
+                    runtime().outbox_pending.set()
+            except Exception as error:
+                # A database failure leaves the claim in place; never retry the send.
+                runtime().outbox_pending.set()
+                logger.error('Outbox processing interrupted (%s); existing claims will not be resent',type(error).__name__)
+                await asyncio.sleep(4.5)
         await asyncio.sleep(.5)

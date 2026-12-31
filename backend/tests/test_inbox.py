@@ -47,6 +47,7 @@ def client(monkeypatch):
         "received_at": "2026-01-01 10:00:00", "body": "Price?"
     }])
 
+    monkeypatch.setattr(inbox, "load_thread_headers", inbox.load_conversation)
     monkeypatch.setattr(inbox, "get_facts_with_dates", lambda *_: [])
     monkeypatch.setattr(inbox, "get_status", lambda: {})
     monkeypatch.setattr(inbox, "build_matcher", lambda: None)

@@ -16,7 +16,7 @@ from app.repositories.draft_repository import (
     list_business_threads
 )
 from app.repositories.price_repository import list_prices
-from app.services.conversation_service import load_conversation
+from app.services.conversation_service import load_thread_headers
 from app.services.deal_board import build_deal
 from app.services.price_matcher import PriceMatcher
 
@@ -38,7 +38,7 @@ def get_deals() -> list[dict]:
     result = []
 
     for account_id, thread_id in list_business_threads():
-        conversation = load_conversation(account_id, thread_id)
+        conversation = load_thread_headers(account_id, thread_id)
 
         if not conversation:
             continue
@@ -65,7 +65,7 @@ def decide(body: Outcome) -> dict:
         raise HTTPException(status_code=404, detail="There is no such deal")
 
     set_outcome(body.account_id, body.thread_id, body.outcome)
-    conversation = load_conversation(body.account_id, body.thread_id)
+    conversation = load_thread_headers(body.account_id, body.thread_id)
 
     # A decided deal needs no reminder. An open question stays.
     if body.outcome and conversation[-1]["direction"] == "outbound":

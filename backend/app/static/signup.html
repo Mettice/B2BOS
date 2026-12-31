@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<title>Create a workspace · {{APP_NAME}}</title>
+<style>
+@font-face{font-family:Inter;src:url(/inbox/fonts/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--accent:#087959;--ink:#152d28;--muted:#586965;--line:#d4dfd9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;background:#f8f4ef;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:34px 24px}
+main{width:min(100%,990px);display:grid;grid-template-columns:42fr 58fr;background:white;border:1px solid #e0e5df;border-radius:26px;box-shadow:0 20px 70px #4435260d,0 3px 8px #57452b05;overflow:hidden}
+aside{background:radial-gradient(ellipse at 92% 43%,#186853,transparent 58%),linear-gradient(145deg,#113e35,#06382f 70%);display:flex;flex-direction:column;justify-content:space-between;padding:40px 38px;color:#f8fffb;min-width:0}
+.brand{font-size:21px;font-weight:630;display:flex;align-items:center;gap:12px;line-height:1.2;letter-spacing:-.03em;overflow-wrap:anywhere}
+.brand svg{flex:none}
+.art{width:calc(100% + 50px);margin:10px -25px 0;max-height:335px;align-self:center}
+.statement{font-size:29px;letter-spacing:-.045em;font-weight:550;line-height:1.2;max-width:305px}
+aside p{color:#c1dfd4;margin:13px 0 0;font-size:14px;line-height:1.6}
+section{padding:52px clamp(36px,5.6vw,76px);align-self:center;min-width:0}
+.progress{display:flex;gap:6px;max-width:145px;margin-bottom:29px}
+.progress span{background:#e5ebe8;border-radius:6px;flex:1;height:4px}
+.progress .on{background:var(--accent)}
+h1{font-size:clamp(27px,2.7vw,34px);line-height:1.16;letter-spacing:-.05em;margin:0 0 12px;font-weight:620;overflow-wrap:anywhere}
+p{margin:0;color:var(--muted);overflow-wrap:anywhere}
+a,button,input{font:inherit}
+a,button{cursor:pointer;font-weight:570}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+label{display:block;color:#223b34;font-size:14px;font-weight:550;margin:21px 0 7px}
+input{display:block;font-size:16px;border:1px solid #cbd6d1;border-radius:10px;padding:12px 14px;width:100%;height:48px;color:inherit;min-width:0;background:#fff}
+input::placeholder{color:#85928c}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #08795918;outline:none}
+:focus-visible{outline:3px solid #dd9d4c;outline-offset:3px}
+small,.small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin:7px 0 0}
+.primary{border:0;width:100%;border-radius:10px;color:white;background:var(--accent);min-height:49px;display:flex;align-items:center;justify-content:center;gap:12px;margin:23px 0 0;padding:13px}
+.primary:hover{background:#076c50;text-decoration:none}
+.primary:disabled{opacity:.6;cursor:progress}
+.center{text-align:center;font-size:14px;margin-top:24px}
+footer{padding-top:20px;margin-top:25px;border-top:1px solid #e5ebe8;text-align:center;font-size:14px;color:var(--muted)}
+#alert,#sample{margin:0 0 18px;font-size:14px;border-radius:10px;overflow-wrap:anywhere;padding:12px 14px}
+#alert{color:#882f25;background:#fff0eb}
+#sample{background:#fff3d3;color:#70461a}
+#alert:empty{display:none}
+.confirmed{display:flex;align-items:center;gap:12px;background:#edf8f1;border-radius:12px;padding:14px;margin:19px 0 0}
+.confirmed svg{color:var(--accent);flex:none}
+.confirmed div{min-width:0;overflow-wrap:anywhere}
+.confirmed strong{font-weight:580}
+.confirmed small{margin:1px 0 0}
+.password{position:relative}
+.password input{padding-right:70px}
+.secondary,.password button{border:none;background:none;color:var(--accent);font-size:14px;padding:7px}
+.password button{position:absolute;right:5px;top:6px}
+.approval{display:flex;align-items:flex-start;gap:11px;cursor:pointer;font-weight:440;line-height:1.5}
+.approval input{margin:2px 0 0;accent-color:var(--accent);height:18px;width:18px;flex:none}
+#cancel{display:block;margin:10px auto 0}
+#ready h1{margin-top:19px}
+#ready .links{display:flex;justify-content:space-between;gap:12px;margin-top:19px;flex-wrap:wrap;font-size:14px}
+#ready .success{height:60px;width:60px;border-radius:50%;background:#e6f5eb;color:var(--accent);display:grid;place-items:center}
+#done-address{margin:14px 0 22px}
+@media(max-width:800px){
+ body{padding:20px 14px}
+ main{max-width:510px;display:block;border-radius:20px}
+ aside{padding:21px 28px}
+ aside .art,.statement,aside p{display:none}
+ .brand{font-size:19px;gap:9px}
+ .brand svg{height:28px;width:28px}
+ section{padding:29px 28px}
+ .progress{margin-bottom:23px}
+}
+@media(max-width:390px){
+ body{padding:10px}
+ section{padding:24px 19px}
+ aside{padding:18px 19px}
+ h1{font-size:26px}
+}
+</style>
+</head>
+<body>
+<main>
+<aside>
+ <div class="brand"><svg width="32" height="33" viewBox="0 0 44 46" aria-hidden="true"><path d="M43 1C24 5 12 14 13 32c0 5 2 9 4 13C35 41 44 25 43 1z" fill="#58b779"/><path d="M43 1C30 12 20 26 17 45 35 41 44 25 43 1z" fill="#b9e8a4"/><path d="M0 13c1 17 6 27 17 32 0-14-5-26-17-32z" fill="#ecfbe9"/></svg>{{APP_NAME}}</div>
+ <svg class="art" viewBox="0 0 400 320" aria-hidden="true" fill="none">
+  <defs>
+   <filter id="shadow" x="-35%" y="-50%" width="180%" height="210%"><feDropShadow dx="0" dy="13" stdDeviation="11" flood-color="#00271e" flood-opacity=".28"/></filter>
+   <linearGradient id="envelope" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#f8fcf0"/><stop offset="1" stop-color="#cee8d7"/></linearGradient>
+  </defs>
+  <g stroke="#bcead3" opacity=".14"><circle cx="200" cy="158" r="151"/><circle cx="200" cy="158" r="127"/><circle cx="200" cy="158" r="103"/></g>
+  <g filter="url(#shadow)">
+   <path d="M71 150 187 68q13-9 26 0l116 82v107a15 15 0 0 1-15 15H86a15 15 0 0 1-15-15z" fill="#85bda5"/>
+   <rect x="83" y="46" width="203" height="124" rx="14" fill="#f3d9fb" transform="rotate(-12 185 108)"/>
+   <rect x="112" y="53" width="208" height="126" rx="14" fill="#ffddac" transform="rotate(10 216 116)"/>
+   <rect x="94" y="79" width="212" height="144" rx="14" fill="#fffdf7"/>
+   <circle cx="126" cy="111" r="14" fill="#b1dbcc"/>
+   <path d="M150 106h75m-75 11h44M116 149h159m-159 14h119" stroke="#90b5a6" stroke-width="6" stroke-linecap="round"/>
+   <path d="M116 149h159m-159 14h119" stroke="#cedeD6" stroke-width="6" stroke-linecap="round"/>
+   <path d="M71 150l129 75 129-75v107q0 15-15 15H86q-15 0-15-15z" fill="#c4decf"/>
+   <path d="M75 267l113-68q12-7 24 0l113 68q-4 5-11 5H86q-7 0-11-5" fill="url(#envelope)"/>
+   <path d="M72 151l97 56m159-56-97 56" stroke="white" opacity=".65" stroke-width="2"/>
+   <circle cx="297" cy="245" r="34" fill="#91dfb1" stroke="#e9fff0" stroke-width="4"/>
+   <path d="m283 244 10 10 19-21" stroke="#105d49" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M59 66q0 17 17 17-17 0-17 17 0-17-17-17 17 0 17-17M342 98q0 12 12 12-12 0-12 12 0-12-12-12 12 0 12-12" fill="#c1eaa8"/>
+ </svg>
+ <div><div class="statement">Your team reviews every reply.</div><p>Bring customer enquiries into one shared inbox. Check prices, edit drafts and decide what to send.</p></div>
+</aside>
+<section>
+ <div id="sample" hidden>Local demo · Use fictional information. Zoho access is simulated.</div>
+ <div class="progress" aria-label="Signup progress" id="progress"><span class="on"></span><span></span><span></span></div>
+ <p id="alert" role="alert"></p>
+ <p id="loading" role="status">Opening signup…</p>
+ <div id="closed" hidden><h1>Registration is closed</h1><p>If your company already uses {{APP_NAME}}, ask an owner to invite you.</p></div>
+ <form id="company-form" hidden>
+  <h1>Create your workspace</h1>
+  <p>Start with your company’s Zoho Mail account. You’ll be the first workspace owner.</p>
+  <label for="company">Company name</label>
+  <input id="company" type="text" autocomplete="organization" required maxlength="100" placeholder="Harbor Foods">
+  <label for="email">Zoho Mail address</label>
+  <input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@company.com">
+  <small>Use the primary address you sign in to Zoho Mail with.</small>
+  <button class="primary" id="connect">Continue to Zoho <span aria-hidden="true">→</span></button>
+  <p class="small">Zoho will ask for access to account details, folders and messages, including permission to send approved replies.</p>
+ </form>
+ <form id="account-form" hidden>
+  <h1 id="account-title">Finish your account</h1>
+  <p id="account-info"></p>
+  <div class="confirmed">
+   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg>
+   <div><strong id="verified-company"></strong><small id="verified-email"></small></div>
+  </div>
+  <label for="password" id="password-label">Create a password</label>
+  <div class="password"><input id="password" required type="password" autocomplete="new-password" maxlength="200"><button type="button" id="show">Show</button></div>
+  <small id="password-help">Use at least 12 characters. Choose a password different from your Zoho password.</small>
+  <label class="approval"><input required type="checkbox" id="consent"><span>Allow {{APP_NAME}} to sync this mailbox and use AI to categorize mail and draft replies. Sending requires approval.</span></label>
+  <button class="primary" id="finish">Create workspace &amp; connect</button>
+  <button type="button" class="secondary" id="cancel">Use a different mailbox</button>
+ </form>
+ <div id="ready" hidden>
+  <div class="success"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg></div>
+  <h1 id="done-company"></h1>
+  <p id="done-address"></p>
+  <p id="sync"></p>
+  <a class="primary" href="/inbox">Open Review Desk <span aria-hidden="true">→</span></a>
+  <div class="links"><a href="/workspaces">Invite your team</a><a href="/inbox#prices">Add your price list</a></div>
+ </div>
+ <footer id="login">Already have an account? <a href="/login">Sign in</a></footer>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let csrf="", interval=0;
+function error(message){
+ $("alert").textContent=message;
+ if(message)$("alert").scrollIntoView({block:"nearest"});
+}
+function step(n){
+ [...$("progress").children].forEach((el,i)=>el.classList.toggle("on",i<n));
+ $("progress").setAttribute("aria-label","Step "+n+" of 3");
+ $("company-form").hidden=n!==1;
+ $("account-form").hidden=n!==2;
+ $("ready").hidden=n!==3;
+ $("login").hidden=n===3;
+}
+async function request(path="",body){
+ const res=await fetch("/api/signup"+path,{method:body?"POST":"GET",cache:"no-store",
+  headers:{"Content-Type":"application/json","X-Signup-Token":csrf},body:body?JSON.stringify(body):undefined});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw Error(typeof data.detail==="string"?data.detail:"Signup couldn’t continue. Check your information and try again.");
+ return data;
+}
+async function init(){
+ try{
+  const state=await request();
+  $("loading").hidden=true;
+  if(!state.enabled){$("closed").hidden=false;$("progress").hidden=true;return;}
+  csrf=state.csrf;interval=state.interval;
+  const proof=state.verified;
+  if(proof){
+   $("verified-company").textContent=proof.company;
+   $("verified-email").textContent=proof.email;
+   $("account-info").textContent=proof.existing
+    ?"This email already has a login. Enter your current app password to add a separate workspace."
+    :"Your Zoho mailbox is verified. Set a password to sign in with this address.";
+   $("password").minLength=proof.existing?1:12;
+   $("password").autocomplete=proof.existing?"current-password":"new-password";
+   $("password-label").textContent=proof.existing?"Current app password":"Create a password";
+   $("password-help").hidden=proof.existing;
+   step(2);
+  }else{
+   step(1);
+   if(state.retry){$("company").value=state.retry.company;$("email").value=state.retry.email;}
+   if(state.error)error(state.error);
+  }
+ }catch(e){$("loading").hidden=true;error(e.message);}
+}
+async function submit(button,pending,action){
+ const original=button.textContent;
+ error("");button.disabled=true;button.textContent=pending;
+ try{await action();}
+ catch(e){error(e.message);}
+ finally{button.disabled=false;button.textContent=original;}
+}
+$("company-form").onsubmit=e=>{
+ e.preventDefault();
+ submit($("connect"),"Opening Zoho…",async()=>{
+  const data=await request("/start",{company:$("company").value.trim(),email:$("email").value.trim()});
+  location.assign(data.url);
+ });
+};
+$("account-form").onsubmit=e=>{
+ e.preventDefault();
+ submit($("finish"),"Setting up your workspace…",async()=>{
+  const result=await request("/complete",{password:$("password").value,consent:$("consent").checked});
+  $("password").value="";
+  try{localStorage.setItem("desk:change",Date.now());}catch{}
+  $("done-company").textContent=result.workspace+" is ready";
+  $("done-address").textContent=result.email+" is connected. You’re the workspace owner.";
+  $("sync").textContent=interval>0
+   ?"Automatic sync is enabled. Your first review queue may take a few minutes to appear."
+   :"Automatic sync is off. Start a sync in Review Desk when you’re ready.";
+  step(3);
+  $("ready").scrollIntoView({block:"nearest"});
+ });
+};
+$("show").onclick=()=>{
+ const hidden=$("password").type==="password";
+ $("password").type=hidden?"text":"password";
+ $("show").textContent=hidden?"Hide":"Show";
+};
+$("cancel").onclick=()=>submit($("cancel"),"Resetting…",async()=>{
+ await request("/cancel",{});
+ location.replace("/signup");
+});
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+window.addEventListener("storage",e=>{if(e.key==="desk:change")location.replace("/inbox");});
+init();
+</script>
+</body>
+</html>

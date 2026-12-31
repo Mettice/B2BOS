@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en" data-scope="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace usage · TradeAI</title>
+<style>
+@font-face{font-family:Inter;src:url(/inbox/fonts/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--accent:#087959;--pale:#e7f5ef;--ink:#172538;--soft:#59687d;--rule:#e4e6e5;--paper:#f8f4f0}
+body.blue{--accent:#204fd6;--pale:#ebf0ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a,button,summary{font:inherit;cursor:pointer;color:var(--accent);font-weight:550}
+button{border:0;background:none}
+a{text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #6094ff;outline-offset:3px}
+button:disabled{opacity:.55}
+h1,h2,p{margin:0}
+h1,h2,.figure,.brand{letter-spacing:-.032em;line-height:1.2;font-weight:600}
+h1{font-size:clamp(26px,3vw,34px)}
+h2{font-size:20px}
+small,.small,time,.help{font-size:13px;font-weight:430;color:var(--soft)}
+nav{background:#fffcfa;border-bottom:1px solid #e8dfd8}
+.wrap,main{max-width:1180px;padding-inline:28px;margin:auto}
+.row,.brand{display:flex;align-items:center;gap:12px}
+.row{justify-content:space-between}
+.wrap{height:64px}
+.brand{font-size:20px;gap:9px}
+.back{display:flex;align-items:center;color:#384958;gap:8px;min-height:44px}
+header{margin:32px 0 23px}
+header p{margin-top:5px;color:var(--soft)}
+#refresh{border-radius:9px;color:#32455a;border:1px solid #dadfdf;padding:10px 15px;display:flex;align-items:center;gap:8px;background:white}
+#refresh:hover{border-color:var(--accent)}
+#demo,#message{padding:10px 15px;background:#ffedc9;color:#804600;border-radius:10px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 1.18fr);gap:18px}
+section{padding:25px;border:1px solid #e4e2df;background:white;border-radius:18px;box-shadow:0 3px 8px #2c364005}
+.project{background:linear-gradient(112deg,#0d1930 20%,#193649);color:white;border-color:#152a42;display:flex;flex-direction:column}
+.project small,.project .small{color:#c6d6e5}
+.project h2{color:#e6f4ff}
+.pill{display:inline-flex;align-items:center;background:var(--pale);color:var(--accent);font-size:12px;font-weight:600;border-radius:7px;padding:4px 9px}
+.project .pill{color:#a7f9db;background:#5be3a522}
+.project.warn .pill{color:#ffd496;background:#ffd49121}
+.project.danger .pill{color:#ffd2c5;background:#eb7a582e}
+#transfer{font-size:38px;letter-spacing:-.05em;line-height:1.25;font-weight:550}
+.number{display:flex;align-items:baseline;gap:9px;margin:18px 0 9px}
+.number .small{font-size:15px}
+.track{height:10px;background:#ffffff26;position:relative;border-radius:10px;margin-bottom:10px;overflow:hidden}
+.track i{position:absolute;background:#11243f;width:2px;height:100%;top:0}
+.track div{height:100%;background:#76e3ba;border-radius:10px}
+.track .warn{background:#ffcc78}
+.track .danger{background:#ff9b82}
+#compute-track{height:6px;margin:9px 0}
+#remaining,#compute{font-weight:530;font-size:14px}
+#compute-row{margin-top:24px;padding-top:18px;border-top:1px solid #ffffff24}
+#period{margin-top:auto;padding-top:17px}
+#missing{margin:16px 0 0;line-height:1.65;color:#d6e1ef;overflow-wrap:anywhere}
+code{font-size:.92em}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:20px 0 16px}
+.tabs button{background:#f7f8f8;padding:12px 14px;text-align:left;border-radius:10px;color:var(--soft);font-size:13px;font-weight:450}
+.tabs button[aria-pressed=true]{background:var(--pale);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent)}
+.tabs b{display:block;color:var(--ink);font-size:24px;font-weight:570;letter-spacing:-.035em}
+.tabs button[aria-pressed=true] b{color:inherit}
+#chart{display:flex;align-items:stretch;gap:4px;height:112px;margin:9px 0 6px;border-bottom:1px solid var(--rule);background:repeating-linear-gradient(to top,transparent 0 36px,#ebeeef 36px 37px)}
+#chart button{min-width:0;flex:1;display:flex;align-items:end;justify-content:center;padding:0}
+#chart i{width:100%;max-width:32px;background:color-mix(in srgb,var(--accent) 50%,white);border-radius:4px 4px 0 0}
+#chart button:is(:hover,[aria-pressed=true]) i{background:var(--accent)}
+#chart i.empty{height:3px;background:#dfe5e7}
+#chart button[aria-pressed=true] i.empty{background:var(--accent)}
+#reading{font-size:13px;font-weight:530;min-height:20px}
+#checks{display:grid;gap:18px;align-content:start}
+.check{border-top:1px solid var(--rule);padding-top:15px}
+.check p{margin-top:5px}
+.check b{font-weight:570}
+#size{font-size:17px;font-weight:570}
+summary{padding-block:5px}
+details p{margin-top:6px;overflow-wrap:anywhere}
+.figure{font-size:26px;margin-top:8px}
+#cost{font-size:24px}
+.ai-totals{display:flex;gap:8px 26px;flex-wrap:wrap;margin:21px 0}
+.ai-totals>div,.tabs button,td{overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;border-bottom:1px solid var(--rule);padding:9px 0}
+th{font-size:12px;font-weight:500;color:var(--soft)}
+td:first-child,th:first-child{text-align:left}
+#ai-note{margin-top:14px}
+.company-report #checks{grid-column:1/-1;order:3;display:flex;align-items:center;justify-content:space-between}
+.company-report #checks .check{padding:0;border:none}
+.company-report #checks h2{display:none}
+.company-report #checks .check:not([hidden]){flex:1}
+footer{padding:20px 0 32px}
+@media(max-width:900px){
+ .wrap,main{max-width:680px;padding-inline:18px}
+ .grid{grid-template-columns:minmax(0,1fr);gap:14px}
+ header{margin:22px 0 18px}
+ #chart{gap:3px}
+}
+@media(max-width:520px){
+ .wrap,main{padding-inline:13px}
+ .wrap{height:56px}
+ .brand{font-size:18px}
+ .brand svg{width:24px}
+ .row{gap:7px}
+ section{padding:17px 15px;border-radius:14px}
+ h2{font-size:18px}
+ #refresh{padding:11px}
+ #refresh span{display:none}
+ header p{font-size:13px}
+ #transfer{font-size:31px}
+ #remaining,#compute{font-size:13px}
+ #period,.small,small{font-size:12px}
+ .tabs{gap:5px}
+ .tabs button{padding:9px 7px;font-size:12px}
+ .tabs b{font-size:21px}
+ #chart{gap:2px}
+ #cost{font-size:21px}
+ .ai-totals{gap:12px}
+ .figure{font-size:clamp(20px,6.3vw,25px)}
+ footer.row{flex-wrap:wrap}
+ th,td{font-size:12px}
+}
+</style>
+</head>
+<body>
+<nav><div class="wrap row">
+ <div class="brand"><svg width="29" height="30" viewBox="0 0 44 46" aria-hidden="true"><path d="M43 1C24 5 12 14 13 32c0 5 2 9 4 13C35 41 44 25 43 1z" fill="#1f8f3c"/><path d="M43 1C30 12 20 26 17 45 35 41 44 25 43 1z" fill="#7cc66f"/><path d="M0 13c1 17 6 27 17 32 0-14-5-26-17-32z" fill="#0c5a2a"/></svg>TradeAI</div>
+ <a href="/inbox" id="back" class="back"><span aria-hidden="true">←</span> Review Desk</a>
+</div></nav>
+<main>
+<header class="row">
+ <div><h1>Workspace usage</h1><p id="month">Monthly overview</p></div>
+ <button id="refresh" aria-label="Refresh usage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M19.5 10a8 8 0 0 0-15-1m0 5a8 8 0 0 0 15 1"/></svg><span>Refresh</span></button>
+</header>
+<p id="demo" hidden>Preview with fictional data. No live services are connected.</p>
+<p id="message" role="status">Loading usage…</p>
+<div id="report" hidden class="grid">
+ <section class="project" id="project">
+  <div class="row"><h2>Neon transfer</h2><span class="pill" id="state"></span></div>
+  <div id="meters">
+   <div class="number"><span id="transfer"></span><span class="small" id="limit"></span></div>
+   <div id="transfer-track" class="track"><div></div><i style="left:50%"></i><i style="left:75%"></i><i style="left:90%"></i></div>
+   <div class="row"><span id="remaining"></span><small id="reset"></small></div>
+   <div class="row" id="compute-row"><span>Compute</span><span id="compute"></span></div>
+   <div id="compute-track" class="track"><div></div></div>
+  </div>
+  <p id="missing" hidden></p>
+  <p id="warning" style="color:#ffdc9c;margin:12px 0 0" role="status" hidden></p>
+  <p id="period" class="small"></p>
+ </section>
+ <section>
+  <div class="row"><h2>Mailbox activity</h2><small>Month to date</small></div>
+  <div class="tabs" role="group" aria-label="Chart metric">
+   <button data-key="imports"><b></b>Imported</button>
+   <button data-key="classifications"><b></b>Classified</button>
+   <button data-key="drafts"><b></b>Drafts</button>
+  </div>
+  <p id="reading" aria-live="polite"></p>
+  <div id="chart" role="group" aria-label="Activity per day"></div>
+  <div class="small row"><span id="start"></span><span id="today"></span></div>
+ </section>
+ <section id="checks">
+  <h2>Sync &amp; storage</h2>
+  <div class="check">
+   <div class="row"><b>Automatic sync</b><span id="guard" class="pill"></span></div>
+   <p class="help" id="policy"></p>
+  </div>
+  <div class="check">
+   <div class="row"><b>Database size</b><span id="size"></span></div>
+   <p class="help">Current database including indexes. Neon storage across all branches can differ.</p>
+  </div>
+  <details class="check"><summary>How protection works</summary>
+   <p class="help">Usage warnings appear in the Review Desk at 50%, 75% and 90% of the configured transfer or compute budget. Neon readings are cached for five minutes and may lag.</p>
+   <p class="help">Set <code>USAGE_PAUSE_AUTO_SYNC_PERCENT</code> to 90 on the server to skip scheduled syncs near the limit. Manual sync, sending and other activity still use resources.</p>
+   <p class="help">Mailbox totals count saved messages, classifications and drafts by their recorded dates. They may change if records are replaced or removed.</p>
+  </details>
+ </section>
+ <section>
+  <div class="row"><h2>AI usage</h2><small>Estimated cost · USD</small></div>
+  <div class="ai-totals"><div><small>Calls</small><p class="figure" id="calls"></p></div><div><small>Tokens</small><p class="figure" id="tokens"></p></div><div style="margin-left:auto;text-align:right"><small>This month</small><p class="figure" id="cost"></p></div></div>
+  <table aria-label="AI calls by task"><thead><tr><th>Task</th><th>Calls</th><th>Tokens</th><th>Est. cost</th></tr></thead><tbody id="tasks"></tbody></table>
+  <p id="ai-note" class="help"></p>
+ </section>
+</div>
+<footer class="row small"><span id="stamp"></span><span>All times in UTC</span></footer>
+</main>
+<script>
+"use strict";
+const scope = document.documentElement.dataset.scope;
+const prefix = scope ? "desk:" + scope + ":" : "";
+window.addEventListener("storage", e => { if (e.key === "desk:change") location.replace("/inbox"); });
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+const $ = id => document.getElementById(id);
+try {
+  document.body.classList.toggle("blue", localStorage.getItem("review:theme") === "blue");
+  const hash = sessionStorage.getItem(prefix+"review:return");
+  if (hash?.startsWith("#")) $("back").hash = hash;
+  sessionStorage.removeItem(prefix+"review:return");
+} catch {}
+const fmt = (n, digits=2) => n.toLocaleString("en-US", {maximumFractionDigits:digits});
+const usd = value => value == null ? "—" : value > 0 && value < .01 ? "<$0.01" : "$" + value.toFixed(2);
+const when = (v, options={month:"short",day:"numeric"}) =>
+  new Date(v).toLocaleString("en-US", {...options,timeZone:"UTC"});
+const time = v => when(v, {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const sum = (rows, key) => rows.reduce((acc,r) => acc + r[key], 0);
+const pct = n => fmt(Math.floor(n * 10) / 10, 1) + "%";
+const tone = metric => metric.level >= 90 ? "danger" : metric.level >= 75 ? "warn" : "";
+function meter(id, metric) {
+  const fill = $(id+"-track").firstElementChild;
+  fill.style.width = Math.min(metric.percent, 100) + "%";
+  fill.className = tone(metric);
+}
+function displayProject(n, size) {
+  if (n.state === "private") {
+    $("report").classList.add("company-report");
+    $("project").hidden = true;
+    $("checks").querySelector("details").hidden = true;
+    $("guard").parentElement.parentElement.hidden = true;
+    $("size").textContent = size == null ? "Unavailable" : fmt(size/1e6) + " MB";
+    $("size").parentElement.nextElementSibling.textContent = "Storage used by this company, including indexes.";
+    return;
+  }
+  const t = n.transfer, c = n.compute, available = t.value !== null && c.value !== null;
+  const stale = n.state === "stale";
+  $("project").className = "project " + (available ? tone(t) : "warn");
+  $("missing").hidden = available;
+  $("meters").hidden = !available;
+  const top = t.percent >= c.percent ? t : c;
+  $("warning").hidden = !available || !top.level;
+  $("warning").textContent = (top === t ? "Transfer" : "Compute") + " reached " + top.level +
+    "% of budget." + (n.paused ? " Scheduled sync is paused." : n.pause_at ? " Automatic pause at " + n.pause_at + "%." : "");
+  if (available) {
+    $("state").textContent = pct(t.percent) + " used";
+    $("transfer").textContent = fmt(t.value) + " GB";
+    $("limit").textContent = "of " + fmt(t.limit) + " GB";
+    $("remaining").textContent = fmt(Math.abs(t.limit-t.value)) + (t.percent > 100 ? " GB over budget" : " GB remaining");
+    $("reset").textContent = "Resets " + when(n.resets_at);
+    $("compute").textContent = fmt(c.value) + " / " + fmt(c.limit) + " CU-hr · " + pct(c.percent);
+    meter("transfer",t);
+    meter("compute",c);
+    $("period").textContent = (stale ? "Update failed. Last reading " : "Project totals checked ") + time(n.checked_at) + " UTC";
+  } else {
+    const setup = n.state === "unconfigured";
+    $("state").textContent = setup ? "Setup needed" : "Unavailable";
+    $("missing").textContent = setup
+      ? "Add NEON_PROJECT_ID and NEON_USAGE_API_KEY to the server environment to monitor transfer and compute. Use a project-scoped key."
+      : "Could not read the Neon project. Check the project ID and key on the server, then try again in five minutes.";
+    $("period").textContent = "Mailbox activity and AI tracking work independently.";
+  }
+  $("guard").textContent = n.paused ? "Paused" : !available ? "No reading" : n.pause_at ? "Guard on" : "Warnings only";
+  $("policy").textContent = n.paused ? "Scheduled runs are on hold. They resume when both readings are below " + n.pause_at + "%."
+    : !available ? "No automatic pause until the first valid Neon reading."
+    : n.pause_at ? "Scheduled runs pause at " + n.pause_at + "% of either budget. Manual sync remains available."
+    : "Warnings at 50%, 75% and 90%. Automatic pause is off.";
+  $("size").textContent = size == null ? "Unavailable" : size >= 1e9 ? fmt(size/1e9) + " GB" : fmt(size/1e6) + " MB";
+}
+let selected = "imports", days = [];
+const names = {imports:"emails imported", classifications:"classifications saved", drafts:"drafts created"};
+function plot() {
+  const max = Math.max(1,...days.map(d=>d[selected]));
+  for (const tab of document.querySelectorAll(".tabs button")) {
+    const key = tab.dataset.key;
+    tab.firstElementChild.textContent = fmt(sum(days,key));
+    tab.setAttribute("aria-pressed", key === selected);
+    tab.onclick = () => { selected = key; plot(); };
+  }
+  const chart = $("chart");
+  chart.replaceChildren();
+  $("start").textContent = when(days[0].day);
+  $("today").textContent = days.length > 1 ? when(days.at(-1).day) : "";
+  function pick(button) {
+    const previous = chart.querySelector('[aria-pressed="true"]');
+    if (previous) { previous.setAttribute("aria-pressed","false"); previous.tabIndex = -1; }
+    button.setAttribute("aria-pressed","true");
+    button.tabIndex = 0;
+    $("reading").textContent = button.getAttribute("aria-label");
+  }
+  days.forEach((day,i) => {
+    const button = document.createElement("button"), bar = document.createElement("i");
+    button.setAttribute("aria-label",when(day.day) + " · " + fmt(day[selected]) + " " + names[selected]);
+    button.tabIndex = -1;
+    button.setAttribute("aria-pressed","false");
+    button.onclick = button.onfocus = () => pick(button);
+    button.onpointerenter = e => { if (e.pointerType === "mouse") pick(button); };
+    button.onkeydown = e => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        chart.children[i + (e.key === "ArrowRight" ? 1 : -1)]?.focus();
+      }
+    };
+    if (day[selected]) bar.style.height = Math.max(4, day[selected]*100/max) + "%";
+    else bar.className = "empty";
+    button.append(bar);
+    chart.append(button);
+  });
+  pick(chart.lastElementChild);
+}
+const tasks = {classification:"Classification",email:"Email details",facts:"Deal facts",draft:"Replies",
+               follow_up:"Follow-ups",chat:"Chat",catalog:"Catalog",scan:"Scans"};
+function displayAI(rows) {
+  const total = sum(rows,"calls"), missing = total - sum(rows,"priced");
+  $("calls").textContent = fmt(total);
+  $("tokens").textContent = fmt(sum(rows,"tokens"));
+  $("cost").textContent = total && !missing ? usd(sum(rows,"cost_usd")) : "—";
+  $("tasks").replaceChildren();
+  $("tasks").closest("table").hidden = !total;
+  for (const r of rows) {
+    const row = $("tasks").insertRow();
+    for (const value of [tasks[r.operation] || r.operation,fmt(r.calls),fmt(r.tokens),usd(r.cost_usd)]) {
+      row.insertCell().textContent = value;
+    }
+  }
+  $("ai-note").textContent = !total ? "No AI responses recorded this month. Tracking starts when this version is installed."
+    : (missing ? "Some calls have no known price. " : "") + "Estimates cover recorded responses since tracking began. Check Claude billing for actual charges.";
+}
+async function refresh() {
+  $("refresh").disabled = true;
+  try {
+    const response = await fetch("/api/usage",{cache:"no-store",headers:{"X-Workspace-Scope":scope}});
+    if (response.status === 409) return location.replace("/inbox");
+    if (response.status === 401) return location.replace("/login");
+    if (response.status === 403) throw new Error("owner");
+    if (!response.ok) throw new Error("unavailable");
+    const report = await response.json();
+    $("demo").hidden = !report.demo;
+    $("month").textContent = when(report.as_of,{month:"long",year:"numeric"}) + " · " + (report.workspace || "All connected mailboxes");
+    days = report.days;
+    displayProject(report.neon, report.database_bytes);
+    displayAI(report.ai);
+    plot();
+    $("stamp").textContent = "Updated " + time(report.as_of);
+    $("message").hidden = true;
+    $("report").hidden = false;
+  } catch (error) {
+    $("message").hidden = false;
+    $("message").textContent = error.message === "owner" ? "Only the workspace owner can view usage." : "Usage could not be refreshed. Please try again.";
+    if (error.message === "owner") $("report").hidden = true;
+  } finally { $("refresh").disabled = false; }
+}
+$("refresh").onclick = refresh;
+refresh();
+</script>
+</body>
+</html>

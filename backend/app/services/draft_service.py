@@ -1,4 +1,4 @@
-import asyncio
+from app.core.workspace import runtime
 import json
 import logging
 import re
@@ -8,6 +8,7 @@ from datetime import datetime
 from anthropic import APIStatusError, AsyncAnthropic
 
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.db.database import SessionLocal
 from app.db.models import ConversationStateRecord
 from app.repositories.attachment_repository import get_unchecked_emails
@@ -22,17 +23,11 @@ from app.services.attachment_service import (
     text_with_files
 )
 from app.services.catalog_service import catalog_text, check_catalog
-from app.services.conversation_service import load_conversation
+from app.services.conversation_service import load_conversation, load_thread_headers
 
 
 logger = logging.getLogger(__name__)
 client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
-
-# Stops two runs from writing the same draft twice.
-_drafts_lock = asyncio.Lock()
-
-# Why the last run could not write a draft, shown on the approval page.
-_last_problem = ""
 
 SYSTEM_PROMPT = """
 You prepare email replies for a B2B trading company. A person reads
@@ -164,6 +159,7 @@ async def write_draft(
         ],
         output_format=ReplyDraft
     )
+    await record_ai_usage("draft", response)
 
     if response.stop_reason == "max_tokens":
         raise ValueError("Draft was truncated")
@@ -245,7 +241,7 @@ async def update_draft(account_id: str, thread_id: str) -> str:
 
 def is_waiting(account_id: str, thread_id: str) -> bool:
     """True when the customer wrote last and there is no draft for it."""
-    conversation = load_conversation(account_id, thread_id)
+    conversation = load_thread_headers(account_id, thread_id, latest_only=True)
 
     if not conversation or conversation[-1]["direction"] != "inbound":
         return False
@@ -270,8 +266,8 @@ def get_status() -> dict:
         "without_draft": sum(
             is_waiting(row.account_id, row.thread_id) for row in rows
         ),
-        "writing": _drafts_lock.locked(),
-        "problem": _last_problem
+        "writing": runtime().drafts.locked(),
+        "problem": runtime().draft_problem
     }
 
 
@@ -282,12 +278,11 @@ def explain_problem(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-async def update_all_drafts(account_id: str) -> dict:
+async def update_all_drafts(account_id: str, index=None) -> dict:
     """Go through the business threads. Spam never gets here, because only
     understood threads have a conversation state."""
-    global _last_problem
 
-    async with _drafts_lock:
+    async with runtime().drafts:
         problem = ""
 
         with SessionLocal() as db:
@@ -299,7 +294,10 @@ async def update_all_drafts(account_id: str) -> dict:
 
         for row in rows:
             try:
-                summary[await update_draft(account_id, row.thread_id)] += 1
+                result = index.drafts.get(row.thread_id) if index is not None else None
+                if result is None:
+                    result = await update_draft(account_id, row.thread_id)
+                summary[result] += 1
 
             except Exception as exc:
                 # No draft is saved, so the next sync tries again.
@@ -309,6 +307,6 @@ async def update_all_drafts(account_id: str) -> dict:
                     "Draft failed for thread %s: %s", row.thread_id, problem
                 )
 
-        _last_problem = problem
+        runtime().draft_problem = problem
 
         return dict(summary)

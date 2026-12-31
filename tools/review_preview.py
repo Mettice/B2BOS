@@ -52,10 +52,29 @@ def preview_outbox():
  return [dict(job,server_now=datetime.now(timezone.utc).isoformat())for job in preview_jobs[-3:]]
 items[0]['conversation'][-1]['attachments']=[dict(id=900,name='sample-specification.pdf',size=len(sample_pdf),from_scan=False,problem=None)]
 
+def sample_usage():
+    imports = [15,22,17,27,24,8,6,18,35,27,31,44,8,12,26,22,29,39,42,18,9,38,33,36,49,32,14,9,45,32]
+    days = [dict(day=f"2026-12-{day:02d}", imports=n, classifications=n-3,
+                 drafts=n//3, calls=n-3+n//3+2) for day, n in enumerate(imports,1)]
+    def task(name, count, tokens, cost):
+        return dict(operation=name, calls=count, tokens=tokens, cost_usd=cost, priced=count)
+    tasks = [task("draft", sum(d["drafts"] for d in days), 914500, 3.27),
+             task("classification", sum(d["classifications"] for d in days), 622100, 1.05),
+             task("chat", 42, 168300, .63), task("scan", 18, 71600, .24)]
+    stamp = "2026-12-30T14:35:00Z"
+    neon = dict(state="ok", checked_at=stamp, resets_at="2027-01-01T00:00:00Z",
+                transfer=dict(value=3.84, limit=5, percent=76.8, level=75),
+                compute=dict(value=16.5, limit=100, percent=16.5, level=0),
+                paused=False, pause_at=90)
+    return dict(demo=True, as_of=stamp, database_bytes=128400000, ai=tasks, days=days, neon=neon)
+
+
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a): pass
  def do_GET(self):
   p=self.path.split('?')[0]
+  if p=='/api/usage': return self.respond(sample_usage())
+  if p=='/api/usage/alerts': return self.respond(sample_usage()['neon'])
   if p=='/api/attachments/900/file':
    self.send_response(200); self.send_header('Content-Type','application/pdf'); self.send_header('Content-Disposition','attachment; filename=sample-specification.pdf'); self.end_headers(); self.wfile.write(sample_pdf); return
   if p=='/api/attachments/900/text': return self.respond({'text':'Synthetic product specification. This is an invented preview file.'})
@@ -72,9 +91,10 @@ class Handler(BaseHTTPRequestHandler):
 
    preview_outbox()
    visible=[d for d in items if not any(j['draft_id']==d['id'] and j['status']=='queued'for j in preview_jobs)]
-   return self.respond({'/api/drafts':visible,'/api/status':dict(app_name='TradeAI',connected=True,last_check='2026-12-27 10:25:00',without_draft=0,work={}),'/api/deals':[],'/api/other':[],'/api/handled':[],'/api/me':{'email':'alex@example.com'},'/api/prices':sample_prices}.get(p,{}))
+   return self.respond({'/api/drafts':visible,'/api/status':dict(app_name='TradeAI',connected=True,last_check='2026-12-27 10:25:00',without_draft=0,work={}),'/api/deals':[],'/api/other':[],'/api/handled':[],'/api/me':{'email':'alex@example.com','can_view_usage':True},'/api/prices':sample_prices}.get(p,{}))
   static=ROOT/'backend/app/static'
   if p in ['/','/inbox']: path=static/'inbox.html'
+  elif p=='/usage': path=static/'usage.html'
   elif p.startswith('/inbox/fonts/') and '/' not in p.removeprefix('/inbox/fonts/') and p.endswith('.woff2'): path=static/'fonts'/p.removeprefix('/inbox/fonts/')
   else: self.send_error(404); return
   if not path.is_file(): self.send_error(404); return

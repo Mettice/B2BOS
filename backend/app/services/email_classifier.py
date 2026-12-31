@@ -2,6 +2,7 @@ import json
 import re
 from anthropic import AsyncAnthropic
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.schemas.classification import EmailClassification
 
 client = AsyncAnthropic(
@@ -51,6 +52,7 @@ async def classify_email(
             }
         ]
     )
+    await record_ai_usage("classification", response)
 
     result = "".join(
         block.text

@@ -1,4 +1,4 @@
-import asyncio
+from app.core.workspace import runtime
 import logging
 from datetime import datetime, timezone
 from app.services.email_parser import clean_email_body, clean_email_header,parse_email
@@ -12,14 +12,11 @@ from app.repositories.email_repository import (
     save_email
 )
 from app.schemas.email import IncomingEmail
-from app.services.mailbox_folders import get_mailbox_snapshots
+from app.db.database import SessionLocal
+from app.repositories.mailbox_repository import excluded_folders
 
 
 logger = logging.getLogger(__name__)
-
-# Stops two syncs from running at the same time.
-_sync_lock = asyncio.Lock()
-
 
 async def ingest_emails(
     account_id: str,
@@ -31,7 +28,7 @@ async def ingest_emails(
     Only new emails are fetched in full, so a sync with nothing new costs
     one page of the email list.
     """
-    async with _sync_lock:
+    async with runtime().ingest:
         emails = await fetch_new_emails(
             account_id=account_id,
             is_known=lambda ids: get_known_message_ids(account_id, ids),
@@ -46,7 +43,8 @@ async def ingest_emails(
             "failed": 0
         }
 
-        excluded={f['id'] for a in get_mailbox_snapshots() if a['account_id']==account_id for f in a['folders'] if f.get('provider_type', f['type']) in {'drafts','trash','spam','templates','outbox'}}
+        with SessionLocal() as db:
+            excluded = {fid for _, fid in excluded_folders(db, account_id)}
         for email in emails:
             if str(email.get('folderId')) in excluded:
                 summary['skipped'] += 1

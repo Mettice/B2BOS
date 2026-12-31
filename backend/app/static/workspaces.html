@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en" data-scope="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<title>Workspaces · TradeAI</title>
+<style>
+@font-face{font-family:Inter;src:url(/inbox/fonts/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--accent:#087959;--mint:#e7f5ef;--ink:#172538;--soft:#59687d;--rule:#e4e6e5}
+body.blue{--accent:#204fd6;--mint:#ebf0ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:#f8f4f0;font:14px/1.5 Inter,system-ui,sans-serif}
+nav{background:#fffcfa;border-bottom:1px solid #e8dfd8}
+.wrap,main{max-width:1120px;padding-inline:26px;margin:auto}
+.wrap,.line,.person,.brand,.buttons,.item,.title{display:flex;align-items:center;gap:12px}
+.wrap,.line,.title{justify-content:space-between}
+.wrap{height:64px}
+.brand,h1,h2,h3{font-weight:600;letter-spacing:-.03em;line-height:1.2}
+.brand{font-size:20px;gap:9px}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
+h1{font-size:clamp(27px,3vw,34px)}
+h2{font-size:21px}
+h3{font-size:16px}
+.title{margin:34px 0 25px}
+.title p,small,.muted{color:var(--soft);font-size:13px;font-weight:420}
+.title p{margin-top:5px}
+a{color:var(--accent);text-decoration:none;font-weight:550}
+.wrap a{color:#384958}
+a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button,.action,select,input{background:white;border:1px solid #d6dcdf;border-radius:9px;padding:10px 14px;min-height:42px}
+button,.action{font-weight:530;line-height:1.35;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button:hover,.action:hover{border-color:var(--accent);text-decoration:none}
+button:disabled{opacity:.6;cursor:progress}
+.primary{color:white;background:var(--accent);border-color:var(--accent)}
+.primary:hover{filter:brightness(.93)}
+:focus-visible{outline:3px solid #6094ff;outline-offset:3px}
+.grid{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.8fr);gap:20px;align-items:start}
+.panel,dialog{border:1px solid #e4e2df;background:white;border-radius:17px;box-shadow:0 3px 8px #2c364005;padding:23px}
+.panel+.panel{margin-top:16px}
+.companies{padding:10px}
+.companies h3{margin:13px 10px 16px}
+.item{border:1px solid transparent;text-align:left;width:100%;padding:13px 10px;margin:3px 0;justify-content:flex-start;gap:11px}
+.item:hover{background:#f9faf9;border-color:var(--rule)}
+.item[aria-current=true]{background:var(--mint);color:var(--accent)}
+.item strong,.item small,.person small{display:block}
+strong{font-weight:560}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.tile{width:39px;height:39px;border-radius:11px;display:grid;place-items:center;flex:none;color:#354765;background:#e8edf7;font-size:15px;font-weight:600}
+.item[aria-current=true] .tile{background:var(--accent);color:white}
+.person .tile{border-radius:50%;font-size:13px;background:#eef0f4;color:#44546a}
+#company-head{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+#company-head .tile{background:#142c40;color:#eff8ff;width:52px;height:52px;border-radius:14px;font-size:19px}
+#company-head p{margin-bottom:3px}
+.addresses{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.addresses span{padding:5px 10px;border-radius:7px;color:#36516b;background:#f0f3f6;overflow-wrap:anywhere}
+#mail{border-top:1px solid var(--rule);padding-top:17px}
+#mail .line,.buttons{flex-wrap:wrap}
+#open-desk{margin-left:auto}
+#team .line{margin-bottom:10px}
+.person{padding:15px 0;border-top:1px solid var(--rule);gap:12px}
+.person:last-child{padding-bottom:0}
+.badge{font-size:12px;font-weight:550;background:#eef1f4;color:#455874;padding:4px 9px;border-radius:7px}
+.owner{background:var(--mint);color:var(--accent)}
+.text{color:var(--accent);border:none;background:none;padding:6px;min-height:36px;font-size:13px}
+.red{color:#aa3e2e}
+#flash,.notice,[role=alert]:not(:empty){border-radius:10px;background:#fff0d6;color:#774207;padding:12px 14px;overflow-wrap:anywhere;font-size:13px}
+#flash{margin-bottom:17px}
+#flash.ok{color:var(--accent);background:var(--mint)}
+#hint{margin:18px 10px}
+dialog{max-width:min(460px,calc(100% - 24px));width:100%;padding:25px;color:inherit;box-shadow:0 25px 85px #101e3540}
+dialog::backdrop{background:#0d19304a;backdrop-filter:blur(3px)}
+dialog p{margin:10px 0}
+dialog label{font-size:13px;display:block;font-weight:550;margin-top:17px}
+dialog input,dialog select{margin-top:6px;width:100%;font-size:14px;font-weight:400}
+dialog .buttons{justify-content:flex-end;margin-top:22px}
+dialog .muted{margin:8px 0}
+#invite-link{background:#f6f8fa}
+@media(max-width:780px){
+ .grid{grid-template-columns:1fr;gap:13px}
+ .title{margin:21px 0 17px}
+ .wrap,main{max-width:650px;padding-inline:15px}
+ .wrap{height:56px}
+ #hint{display:none}
+ .panel{padding:17px}
+ .companies{padding:6px}
+ .companies h3{margin:9px 10px}
+ .item{padding:10px;min-height:54px}
+ #company-head{flex-wrap:wrap;gap:10px;margin-bottom:15px}
+ #company-head .tile{width:43px;height:43px;font-size:16px}
+ #open-desk{font-size:13px;padding:9px}
+ .person{gap:8px;flex-wrap:wrap}
+ .person .grow{min-width:110px}
+ .person .tile{display:none}
+ #team .line{flex-wrap:wrap}
+ dialog input,dialog select{font-size:16px}
+ main{padding-bottom:30px}
+ .title{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><div class="brand"><svg width="29" height="30" viewBox="0 0 44 46" aria-hidden="true"><path d="M43 1C24 5 12 14 13 32c0 5 2 9 4 13C35 41 44 25 43 1z" fill="#1f8f3c"/><path d="M43 1C30 12 20 26 17 45 35 41 44 25 43 1z" fill="#7cc66f"/><path d="M0 13c1 17 6 27 17 32 0-14-5-26-17-32z" fill="#0c5a2a"/></svg>TradeAI</div>
+<a href="/inbox">← Review Desk</a></div></nav>
+<main>
+<div class="title"><div><h1>Workspaces</h1><p id="email">Loading companies…</p></div><button hidden id="create" class="primary">＋ New workspace</button><a class="action" id="register" href="/signup" hidden>＋ Create your own workspace</a></div>
+<p role="status" id="flash" hidden></p>
+<div class="grid" id="grid" hidden>
+ <aside>
+  <div class="panel companies"><h3>Your companies</h3><div id="companies"></div></div>
+  <p class="muted" id="hint">Switching companies opens that company’s inbox, prices and catalog. Other open tabs will switch too.</p>
+ </aside>
+ <div>
+  <section class="panel">
+   <div id="company-head"><div class="tile" id="initials"></div><div class="grow"><p class="muted">Active workspace</p><h2 id="company"></h2></div>
+    <a class="action" href="/inbox" id="open-desk">Open inbox →</a></div>
+   <div id="mail" hidden><div class="line"><h3>Mailbox addresses</h3><a id="connect" href="/auth/zoho">Connect Zoho ↗</a></div><div id="addresses" class="addresses"></div>
+   <p class="muted" id="mail-status" style="margin-top:10px"></p></div>
+   <p class="muted" id="member-info" hidden>You have member access. A workspace owner manages invitations and mailbox connections.</p>
+  </section>
+  <section class="panel" id="team" hidden>
+   <div class="line"><h3 id="count">Team members</h3><button id="invite">＋ Invite people</button></div>
+   <div id="members"></div>
+   <div id="pending" hidden><h3 style="margin:22px 0 12px">Pending invitations</h3><div id="invitations"></div></div>
+   <div id="handoff-panel" hidden style="margin-top:20px">
+    <h3>Hand off to the client</h3>
+    <p class="muted">The other owners will keep control. You’ll lose access and will need a new invitation to return.</p>
+    <button class="text red" id="handoff">Leave this workspace</button>
+   </div>
+  </section>
+ </div>
+</div>
+</main>
+<dialog id="new-space" aria-labelledby="create-title"><form>
+ <h2 id="create-title">New workspace</h2>
+ <p class="muted">You’ll be the first owner. The company starts with an empty inbox, price list and catalog.</p>
+ <label>Company name<input name="name" maxlength="100" placeholder="Northwind Trading" required></label>
+ <label>Mailbox addresses<input name="addresses" placeholder="sales@company.com" required></label>
+ <p class="muted">Enter the primary Zoho address and any aliases, separated by commas. These identify your outgoing emails.</p>
+ <p role="alert"></p>
+ <div class="buttons"><button type="button" class="cancel">Cancel</button><button class="primary">Create and open</button></div>
+</form></dialog>
+<dialog id="new-invite" aria-labelledby="invite-title">
+ <form><h2 id="invite-title">Invite to <span id="invite-company"></span></h2>
+ <label>Email address<input name="email" type="email" required maxlength="254"></label>
+ <label>Access<select name="role"><option value="member">Member</option><option value="owner">Owner</option></select></label>
+ <p id="role-help" class="muted"></p><p class="notice">You’ll get a private link to share with this person. No email will be sent.</p>
+ <p role="alert"></p>
+ <div class="buttons"><button type="button" class="cancel">Cancel</button><button class="primary">Create invite link</button></div></form>
+ <div id="link-area" hidden><h2>Invitation ready</h2><p id="for-email"></p>
+ <p class="muted">Share this link privately. It can be used once within 48 hours and won’t be shown again.</p>
+ <label>Private invitation link<input id="invite-link" readonly></label>
+ <div class="buttons"><button class="cancel">Done</button><button class="primary" id="copy">Copy link</button></div></div>
+</dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const scope=document.documentElement.dataset.scope;
+let state, switching=false;
+try {document.body.classList.toggle("blue",localStorage.getItem("review:theme")==="blue");} catch {}
+window.addEventListener("storage",e=>{if(e.key==="desk:change") location.replace("/inbox");});
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+$("connect").href="/auth/zoho?scope="+scope;
+function node(tag,text,cls=""){
+ const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
+}
+function initials(name){
+ return name.split(/[\s@.]+/).filter(Boolean).slice(0,2).map(p=>p[0].toUpperCase()).join("");
+}
+async function api(path="",method="GET",body){
+ const r=await fetch("/api/workspaces"+path,{method,headers:{"X-Workspace-Scope":scope,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(r.status===401){location.replace("/login");throw Error("Sign in again.");}
+ const result=await r.json();
+ if(result.scope_changed){location.replace("/inbox");throw Error("Workspace changed.");}
+ if(!r.ok)throw Error(typeof result.detail==="string"?result.detail:"Check the form and try again.");
+ return result;
+}
+function notice(text,ok=false){
+ $("flash").hidden=false;$("flash").textContent=text;$("flash").className=ok?"ok":"";
+}
+async function switchTo(id){
+ if(switching)return;
+ switching=true;
+ try{
+  await api("/"+id+"/switch","POST",{});
+  try{localStorage.setItem("desk:change",Date.now());}catch{}
+  location.replace("/workspaces");
+ }catch(e){switching=false;notice(e.message);}
+}
+function person(row,pending=false){
+ const el=node("div","","person"), name=node("div","","grow");
+ name.append(node("strong",row.email));
+ if(pending)name.append(node("small","Expires "+new Date(row.expires).toLocaleDateString()));
+ else if(row.id===state.user_id)name.append(node("small","You"));
+ el.append(node("div",initials(row.email),"tile"),name,node("span",row.role==="owner"?"Owner":"Member","badge "+row.role));
+ if(pending || ((row.role==="member"||state.administrator)&&row.id!==state.user_id)){
+  const btn=node("button",pending?"Revoke":"Remove","text red");
+  btn.onclick=async()=>{
+   if(!confirm((pending?"Revoke the invitation for ":"Remove workspace access for ")+row.email+"?"))return;
+   try{await api((pending?"/invitations/":"/members/")+row.id,"DELETE");await refresh();notice(pending?"Invitation revoked.":"Access removed.",true);}
+   catch(e){notice(e.message);}
+  };
+  el.append(btn);
+ }
+ return el;
+}
+async function refresh(){
+ state=await api();
+ const selected=state.companies.find(c=>c.id===state.active);
+ if(!selected)return location.replace("/login");
+ $("email").textContent="Signed in as "+state.email;
+ $("companies").replaceChildren();
+ for(const c of state.companies){
+  const active=c.id===state.active;
+  const btn=node("button","","item"), label=node("div","","grow");
+  label.append(node("strong",c.name),node("small",c.role==="owner"?"Owner":"Member"));
+  btn.append(node("span",initials(c.name),"tile"),label,node("span",active?"✓":"→"));
+  btn.setAttribute("aria-current",String(active));
+  btn.setAttribute("aria-label",(active?"Active company ":"Switch to ")+c.name);
+  if(!active)btn.onclick=()=>switchTo(c.id);
+  $("companies").append(btn);
+ }
+ $("grid").hidden=false;$("create").hidden=!state.can_create;
+ $("register").hidden=!state.can_register || state.companies.some(c=>c.role==="owner");
+ $("company").textContent=selected.name;$("initials").textContent=initials(selected.name);
+ $("team").hidden=$("mail").hidden=!state.members;
+ $("member-info").hidden=!!state.members;
+ if(!state.members)return;
+ $("mail-status").textContent=state.connected ? state.connected+" Zoho "+(state.connected===1?"account":"accounts")+" connected."
+   : "No mailbox connected yet. Sign in with the primary Zoho address.";
+ if(state.connected && new URLSearchParams(location.search).get("connected")==="1"){
+  history.replaceState(null,"","/workspaces");notice("Mailbox connected to "+selected.name+".",true);
+ }
+ $("addresses").replaceChildren(...state.addresses.map(a=>node("span",a)));
+ $("count").textContent="Team members · "+state.members.length;
+ $("members").replaceChildren(...state.members.map(row=>person(row)));
+ $("handoff-panel").hidden=!(state.administrator && state.active!=="primary" &&
+     state.members.some(row=>row.role==="owner"&&row.id!==state.user_id));
+ $("pending").hidden=!state.invites.length;
+ $("invitations").replaceChildren(...state.invites.map(row=>person(row,true)));
+}
+function edit(id,submit){
+ const dialog=$(id), form=dialog.querySelector("form");
+ dialog.querySelectorAll(".cancel").forEach(btn=>btn.onclick=()=>dialog.close());
+ form.onsubmit=async e=>{
+  e.preventDefault();const button=form.querySelector(".primary");button.disabled=true;
+  try{await submit(Object.fromEntries(new FormData(form)),dialog);}
+  catch(err){form.querySelector('[role=alert]').textContent=err.message;}
+  finally{button.disabled=false;}
+ };
+ return ()=>{form.reset();form.hidden=false;form.querySelector('[role=alert]').textContent="";dialog.showModal();};
+}
+$("create").onclick=edit("new-space",async(values,dialog)=>{
+ const company=await api("","POST",{name:values.name,addresses:values.addresses.split(",")});
+ dialog.close();await switchTo(company.id);
+});
+const inviteDialog=$("new-invite"), inviteForm=inviteDialog.querySelector("form");
+const showInvite=edit("new-invite",async(values,dialog)=>{
+ const result=await api("/invitations","POST",values);
+ $("invite-link").value=location.origin+"/login#invite="+result.code;
+ $("for-email").textContent=values.email;
+ inviteForm.hidden=true;$("link-area").hidden=false;
+ await refresh();
+});
+function describeRole(){
+ $("role-help").textContent=inviteForm.elements.role.value==="owner"
+  ?"Owners can also manage members, connect mailboxes and view usage. Only grant this to someone you trust."
+  :"Members can read company email, approve replies, and update prices and products.";
+}
+inviteForm.elements.role.onchange=describeRole;
+$("invite").onclick=()=>{
+ $("invite-company").textContent=$("company").textContent;$("link-area").hidden=true;$("copy").textContent="Copy link";
+ showInvite();describeRole();
+};
+inviteDialog.onclose=()=>{$("invite-link").value="";};
+$("handoff").onclick=async()=>{
+ if(!confirm("Leave "+$("company").textContent+" and give up your access? You’ll need an invitation to return."))return;
+ try{
+  await api("/handoff","POST",{});
+  try{localStorage.setItem("desk:change",Date.now());}catch{}
+  location.replace("/workspaces");
+ }catch(err){notice(err.message);}
+};
+$("copy").onclick=async()=>{
+ try{await navigator.clipboard.writeText($("invite-link").value);$("copy").textContent="Copied";}
+ catch{$("invite-link").select();$("copy").textContent="Select and copy";}
+};
+refresh().catch(e=>notice(e.message));
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import re
 from anthropic import AsyncAnthropic
 
 from app.core.config import settings
+from app.services.usage_service import record_ai_usage
 from app.services.attachment_service import files_for_claude
 from app.schemas.llm_extraction import (
     ExtractedFact,
@@ -156,6 +157,7 @@ async def extract_facts(
         ],
         output_format=LLMExtraction
     )
+    await record_ai_usage("facts", response)
 
     if response.stop_reason == "max_tokens":
         raise ValueError("Fact extraction output was truncated")

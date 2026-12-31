@@ -1,9 +1,10 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func
+from sqlalchemy import func, tuple_
 
 from app.db.database import SessionLocal
 from app.db.models import ConversationStateRecord, Email, ReplyDraftRecord
+from app.repositories.mailbox_repository import excluded_folders
 from app.schemas.draft import ReplyDraft
 
 
@@ -148,38 +149,36 @@ def list_business_threads() -> list[tuple[str, str]]:
 
 def list_other_threads(limit: int = 200) -> list[dict]:
     """The latest email of every thread that is not business."""
-    business = set(list_business_threads())
-    threads: dict[tuple[str, str], dict] = {}
-
     with SessionLocal() as db:
-        from app.db.models import MailboxSnapshot
-        excluded={(a.account_id,f['id']) for a in db.query(MailboxSnapshot).all() for f in a.folders if f.get('provider_type', f['type']) in {'sent','drafts','trash','spam','templates','outbox'}}
-        rows = db.query(
-            Email.account_id, Email.thread_id, Email.sender,
-            Email.recipient, Email.subject, Email.received_at, Email.folder_id
-        ).order_by(Email.received_at.desc(), Email.id.desc())
-
-        for row in rows:
-            if (row.account_id,row.folder_id) in excluded:
-                continue
-            key = (row.account_id, row.thread_id)
-
-            if key in business or key in threads:
-                continue
-
-            if len(threads) == limit:
-                break
-
-            threads[key] = {
-                "account_id": row.account_id,
-                "thread_id": row.thread_id,
-                "sender": row.sender,
-                "recipient": row.recipient,
-                "subject": row.subject,
-                "last_at": str(row.received_at)
-            }
-
-    return list(threads.values())
+        excluded = excluded_folders(db, include_sent=True)
+        business = db.query(ConversationStateRecord.id).filter(
+            ConversationStateRecord.account_id == Email.account_id,
+            ConversationStateRecord.thread_id == Email.thread_id,
+        ).exists()
+        # Exclude provider folders before ranking so a newer sent message
+        # cannot hide an older inbox message in the same thread.
+        eligible = db.query(
+            Email.id, Email.account_id, Email.thread_id, Email.sender,
+            Email.recipient, Email.subject, Email.received_at,
+            func.row_number().over(
+                partition_by=(Email.account_id, Email.thread_id),
+                order_by=(Email.received_at.desc(), Email.id.desc()),
+            ).label("position"),
+        ).filter(~business)
+        if excluded:
+            eligible = eligible.filter(
+                tuple_(Email.account_id, Email.folder_id).not_in(list(excluded))
+            )
+        ranked = eligible.subquery()
+        rows = db.query(ranked).filter(ranked.c.position == 1).order_by(
+            ranked.c.received_at.desc(), ranked.c.id.desc()
+        ).limit(limit)
+        return [
+            {"account_id": row.account_id, "thread_id": row.thread_id,
+             "sender": row.sender, "recipient": row.recipient,
+             "subject": row.subject, "last_at": str(row.received_at)}
+            for row in rows
+        ]
 
 
 def count_work() -> dict:
@@ -189,26 +188,22 @@ def count_work() -> dict:
     )
 
     with SessionLocal() as db:
-        first_emails = [
-            row.first for row in db.query(
-                func.min(Email.received_at).label("first")
-            ).join(
-                ConversationStateRecord,
-                (ConversationStateRecord.account_id == Email.account_id)
-                & (ConversationStateRecord.thread_id == Email.thread_id)
-            ).group_by(Email.account_id, Email.thread_id)
-        ]
+        first_emails = db.query(func.min(Email.received_at).label("first")).join(
+            ConversationStateRecord,
+            (ConversationStateRecord.account_id == Email.account_id)
+            & (ConversationStateRecord.thread_id == Email.thread_id)
+        ).group_by(Email.account_id, Email.thread_id).subquery()
+        total, recent = db.query(
+            func.count(), func.count().filter(first_emails.c.first >= week_ago)
+        ).select_from(first_emails).one()
 
         return {
             "emails": db.query(Email).count(),
             "emails_this_week": db.query(Email).filter(
                 Email.received_at >= week_ago
             ).count(),
-            "conversations": len(first_emails),
-            "conversations_this_week": sum(
-                first is not None and first >= week_ago
-                for first in first_emails
-            ),
+            "conversations": total,
+            "conversations_this_week": recent,
             "sent": db.query(ReplyDraftRecord).filter_by(
                 status="sent"
             ).count()

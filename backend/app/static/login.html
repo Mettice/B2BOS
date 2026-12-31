@@ -13,20 +13,33 @@
   #problem { background:#fde3e0; color:#7d120d; border-radius:9px; padding:10px 13px; margin:16px 0 0; } #problem:empty { display:none; }
   @media(max-width:650px){body{min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));align-items:center}main{padding:26px 22px;min-width:0}.brand{font-size:20px}.brand svg{flex:none}input{font-size:16px;min-height:48px}button{min-height:48px}#problem{overflow-wrap:anywhere}}
   @media(max-height:500px){body{align-items:start}main{margin:0 auto;padding:20px}h1{margin-top:16px}}
+  #get-started{font-size:14px;text-align:center;margin:22px 0 0;color:#526357}
+  #get-started a{font-weight:600;color:#087959;text-decoration:none}
+  #get-started a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
 <main>
   <div class="brand"><svg width="38" height="40" viewBox="0 0 44 46" aria-hidden="true"><path d="M43 1C24 5 12 14 13 32c0 5 2 9 4 13C35 41 44 25 43 1z" fill="#1f8f3c"/><path d="M43 1C30 12 20 26 17 45 35 41 44 25 43 1z" fill="#7cc66f"/><path d="M0 13c1 17 6 27 17 32 0-14-5-26-17-32z" fill="#0c5a2a"/></svg>{{APP_NAME}}</div>
   <h1>Sign in</h1>
+  <p id="join" hidden>Enter the invited email and your password. New here? Choose a password with at least 12 characters.</p>
   <form id="form" method="post"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required autofocus><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><p id="problem" role="alert"></p><button id="go">Sign in</button></form>
+  <p id="get-started" {{SIGNUP_VISIBILITY}}>New here? <a href="/signup">Create your workspace</a></p>
 </main>
 <script>
+const invitation = new URLSearchParams(location.hash.slice(1)).get("invite");
+if (invitation) {
+  document.getElementById("get-started").hidden=true;
+  history.replaceState(null, "", "/login");
+  document.querySelector("h1").textContent = "Join workspace";
+  document.getElementById("join").hidden = false;
+  document.getElementById("go").textContent = "Accept invitation";
+}
 document.getElementById("form").onsubmit = async e => {
   e.preventDefault(); const $ = id => document.getElementById(id); $("problem").textContent = ""; $("go").disabled = true;
   try {
-    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: $("email").value, password: $("password").value }) });
-    if (r.ok) { location.replace("/inbox"); return; }
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: $("email").value, password: $("password").value, invitation }) });
+    if (r.ok) { try { localStorage.setItem("desk:change", Date.now()); } catch {} location.replace("/inbox"); return; }
     const d = await r.json().catch(() => ({})); $("problem").textContent = typeof d.detail === "string" ? d.detail : "That didn't work. Try again.";
   } catch { $("problem").textContent = "The app isn't answering. Try again in a moment."; }
   $("go").disabled = false; $("password").value = ""; $("password").focus();
